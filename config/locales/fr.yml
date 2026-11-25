@@ -15,6 +15,7 @@ fr:
   error_rfs_yaml_missing_title: "La section %{index} du tracker %{tracker_id} doit avoir un titre."
   error_rfs_yaml_left_required: "Tracker %{tracker_id}, section « %{title} » : la colonne left est obligatoire."
   error_rfs_yaml_invalid_column: "Tracker %{tracker_id}, section « %{title} » : la colonne %{column} doit contenir une liste d'identifiants positifs."
+  error_rfs_yaml_invalid_rows: "Tracker %{tracker_id}, section « %{title} » : columns doit valoir 1 ou 2 et chaque ligne doit contenir autant d'identifiants positifs ou de cellules null."
   error_rfs_yaml_empty_section: "Tracker %{tracker_id}, section « %{title} » : la section doit contenir au moins un champ."
   error_rfs_yaml_duplicate_field: "Tracker %{tracker_id} : le champ %{field_id} est déclaré plusieurs fois."
   error_rfs_yaml_unknown_section_key: "Tracker %{tracker_id}, section « %{title} » : propriété inconnue « %{key} »."
@@ -51,6 +52,7 @@ fr:
   error_rfs_editor_prepare_configuration: "Impossible de préparer la configuration :"
 
   error_rfs_editor_configuration_changed: "La configuration a été modifiée depuis son chargement. Rechargez la page avant de réessayer."
+  error_rfs_editor_row_layout: "Ce tracker utilise des lignes explicites. Modifiez sa disposition dans les paramètres YAML."
   error_rfs_editor_invalid_layout: "La disposition transmise est incorrecte."
   error_rfs_editor_invalid_data: "Le format des données transmises est incorrect."
 

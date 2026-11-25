@@ -539,7 +539,11 @@
   </div>
 <% end %>
 
-<% if @tracker %>
+<% if @row_layout %>
+  <div class="rfs-editor-invalid-yaml-warning" role="alert">
+    <%= l(:error_rfs_editor_row_layout) %>
+  </div>
+<% elsif @tracker %>
   <div class="rfs-editor">
 
     <div class="rfs-editor-main">

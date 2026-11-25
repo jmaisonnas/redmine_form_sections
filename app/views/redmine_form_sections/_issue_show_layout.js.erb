@@ -13,17 +13,22 @@ function hasRenderedFieldValue(value) {
 
 function attachEmptyFieldFilter(checkbox, sections, window) {
   // Inspect all values before the filter changes their visibility.
-  const emptyFields = new Set(sections.flatMap(({ nodes }) => nodes).filter(node =>
+  const emptyFields = new Set(sections.flatMap(({ groups }) => groups.flatMap(({ nodes }) => nodes)).filter(node =>
     !hasRenderedFieldValue(node.querySelector(':scope > .value'))
   ));
 
   function updateFilter() {
-    for (const { section, nodes } of sections) {
+    for (const { section, groups } of sections) {
       let visible = false;
-      for (const node of nodes) {
-        const hide = checkbox.checked && emptyFields.has(node);
-        node.classList.toggle('rfs-hidden-by-filter', hide);
-        if (!hide) visible = true;
+      for (const { element, nodes } of groups) {
+        let groupVisible = false;
+        for (const node of nodes) {
+          const hide = checkbox.checked && emptyFields.has(node);
+          node.classList.toggle('rfs-hidden-by-filter', hide);
+          if (!hide) groupVisible = true;
+        }
+        element.classList.toggle('rfs-hidden-by-filter', !groupVisible);
+        if (groupVisible) visible = true;
       }
       section.classList.toggle('rfs-hidden-by-filter', !visible);
     }
@@ -116,35 +121,23 @@ function arrangeIssueShowFields(document) {
   container.appendChild(label);
   const filterSections = [];
   const moves = [];
-  function prepareMoves(fields, destination) {
-    for (const { node } of fields) {
-      moves.push({ node, destination, origin: document.createComment('Form Sections'), originalClassName: node.className });
-    }
+  function prepareMove(node, destination) {
+    moves.push({ node, destination, origin: document.createComment('Form Sections'), originalClassName: node.className });
   }
 
-  for (const { title, twoColumns, left, right, fullWidth } of layout) {
+  for (const { title, columns, rows, fullWidth } of layout) {
     const section = container.appendChild(document.createElement('fieldset'));
     section.className = 'rfs-section';
     section.appendChild(document.createElement('legend')).textContent = title;
-    filterSections.push({ section, nodes: [...left, ...right, ...fullWidth].map(field => field.node) });
-
-    if (left.length || right.length) {
-      const columns = section.appendChild(document.createElement('div'));
-      columns.className = 'splitcontent';
-      const leftColumn = columns.appendChild(document.createElement('div'));
-      leftColumn.className = 'splitcontentleft';
-      prepareMoves(left, leftColumn);
-      if (twoColumns) {
-        const rightColumn = columns.appendChild(document.createElement('div'));
-        rightColumn.className = 'splitcontentright';
-        prepareMoves(right, rightColumn);
-      }
-    }
+    const groups = appendFieldRows(section, rows, columns, prepareMove);
     if (fullWidth.length) {
       const wide = section.appendChild(document.createElement('div'));
       wide.className = 'rfs-show-full-width';
-      prepareMoves(fullWidth, wide);
+      const nodes = fullWidth.map(field => field.node);
+      nodes.forEach(node => prepareMove(node, wide));
+      groups.push({ element: wide, nodes });
     }
+    filterSections.push({ section, groups });
   }
   if (moves.length !== fields.length || new Set(moves.map(move => move.node)).size !== fields.length) return;
 

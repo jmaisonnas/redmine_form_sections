@@ -1,0 +1,16 @@
+  .rfs-section > .rfs-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .rfs-section > .rfs-row-two-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+
+  @media (max-width: 899px) {
+    .rfs-section > .rfs-row-two-columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }

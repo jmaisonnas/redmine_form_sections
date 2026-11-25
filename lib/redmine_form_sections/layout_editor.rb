@@ -19,6 +19,11 @@ module RedmineFormSections
         raise ArgumentError
       end
 
+      current_sections = config['trackers'].fetch(id, [])
+      if current_sections.any? { |section| section.key?('rows') }
+        raise LayoutProvider::InvalidConfiguration.new(:error_rfs_editor_row_layout)
+      end
+
       # Modifier uniquement la configuration du tracker concerné.
       if sections == []
 

@@ -8,6 +8,8 @@
      data-sections="<%= sections.to_json %>"></div>
 
 <style>
+  <%= render partial: 'redmine_form_sections/row_layout', formats: [:css] %>
+
   #rfs-sections:empty {
     display: none;
   }
@@ -55,7 +57,7 @@
     fields.push({ id, fullWidth: node.parentElement === attributes, node });
   }
 
-  function addSection({ title, left, right, fullWidth, twoColumns }) {
+  function addSection({ title, columns, rows, fullWidth }) {
     const fieldset = document.createElement('fieldset');
     fieldset.className = 'rfs-section';
 
@@ -64,34 +66,7 @@
 
     fieldset.appendChild(legend);
 
-    // Créer les colonnes uniquement si elles contiennent
-    // au moins un champ classique.
-    if (left.length || right.length) {
-
-      const splitcontent = document.createElement('div');
-      splitcontent.className = 'splitcontent';
-
-      const columns = [
-        ['splitcontentleft', left]
-      ];
-
-      if (twoColumns) {
-        columns.push(['splitcontentright', right]);
-      }
-
-      for (const [className, fields] of columns) {
-        const column = document.createElement('div');
-        column.className = className;
-
-        for (const field of fields) {
-          column.appendChild(field.node);
-        }
-
-        splitcontent.appendChild(column);
-      }
-
-      fieldset.appendChild(splitcontent);
-    }
+    appendFieldRows(fieldset, rows, columns, (node, cell) => cell.appendChild(node));
 
     // Les champs pleine largeur sont placés sous les colonnes.
     for (const field of fullWidth) {

@@ -19,13 +19,15 @@ class RedmineFormSectionsEditorController < ApplicationController
 
     return unless @tracker
 
+    @sections = config&.dig('trackers', @tracker.id) || []
+    @row_layout = @sections.any? { |section| section.key?('rows') }
+    return if @row_layout
+
     # Champs personnalisés associés au tracker sélectionné.
     @available_fields = @tracker.custom_fields.order(:position, :id)
 
     # Identifier la version de la configuration actuellement affichée.
     @yaml_fingerprint = Digest::SHA256.hexdigest(yaml_text.to_s)
-
-    @sections = config&.dig('trackers', @tracker.id) || []
 
     # Identifiants des champs déclarés dans les sections.
     configured_ids = @sections.flat_map do |section|

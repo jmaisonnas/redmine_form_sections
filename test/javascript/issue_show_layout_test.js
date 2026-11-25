@@ -78,7 +78,7 @@ class FixtureNode {
 function issueFixture(sections, { ordinary = [1, 2], wide = [3, 4], rightClass = 'splitcontentright' } = {}) {
   const document = new FixtureNode('document');
   document.defaultView = new FixtureNode('window');
-  document.createElement = tag => new FixtureNode(tag);
+  document.createElement = tag => Object.assign(new FixtureNode(tag), { ownerDocument: document });
   document.createComment = () => new FixtureNode('#comment');
   const add = (parent, tag, classes) => parent.appendChild(new FixtureNode(tag, classes));
   const details = add(document, 'div', 'issue details');
@@ -137,7 +137,7 @@ function testIssueShowLayout(arrangeIssueShowFields) {
   }
 
   for (const [version, rightClass] of [['4.1.2', 'splitcontentleft'], ['7.0.3', 'splitcontentright']]) {
-    const fixture = issueFixture([{ title: 'Mixed', left: [1, 3], right: [6] }], {
+    const fixture = issueFixture([{ title: 'Mixed', columns: 2, rows: [[1, 6], [3, null]] }], {
       ordinary: [1, 2, 5, 6, 7, 8], rightClass
     });
     const core = fixture.attributes.firstElementChild;
@@ -150,14 +150,14 @@ function testIssueShowLayout(arrangeIssueShowFields) {
     check(checkbox?.checked, `Redmine ${version}: sections render with the filter checked`);
     check(fixture.attributes.firstElementChild === core && snapshot(core) === nativeCore,
           `Redmine ${version}: native attributes stay in place`);
-    check(section.querySelector(':scope > .splitcontent > .splitcontentleft').firstElementChild === fixture.fields[1] &&
-          section.querySelector(':scope > .splitcontent > .splitcontentright').firstElementChild === fixture.fields[6] &&
+    check(section.children[1].children[0].firstElementChild === fixture.fields[1] &&
+          section.children[1].children[1].firstElementChild === fixture.fields[6] &&
           section.children[2].firstElementChild === fixture.fields[3],
           `Redmine ${version}: ordinary and full-width fields reach their configured positions`);
     const unclassified = other.querySelectorAll('.attribute');
     check(other.firstElementChild.textContent === 'Autres champs' &&
-          unclassified.length === 5 && [2, 5, 7, 8, 4].every((id, index) => unclassified[index] === fixture.fields[id]),
-          `Redmine ${version}: unclassified fields keep native order, with full-width fields last`);
+          unclassified.length === 5 && [2, 7, 5, 8, 4].every((id, index) => unclassified[index] === fixture.fields[id]),
+          `Redmine ${version}: unclassified fields keep native column distribution, with full-width fields last`);
     check(fixture.fields[1].matches('.rfs-hidden-by-filter') && !fixture.fields[6].matches('.rfs-hidden-by-filter') &&
           other.matches('.rfs-hidden-by-filter'), `Redmine ${version}: the filter hides empty fields and sections`);
     checkbox.checked = false;
@@ -167,8 +167,8 @@ function testIssueShowLayout(arrangeIssueShowFields) {
   }
 
   const mixed = issueFixture([
-    { title: '<b>Mixed</b>', left: [1, 3], right: [] },
-    { title: 'Omitted', left: [5] }
+    { title: '<b>Mixed</b>', columns: 2, rows: [[1, null], [3, null]] },
+    { title: 'Omitted', columns: 1, rows: [[5]] }
   ]);
   const originalValue = mixed.fields[3].querySelector(':scope > .value');
   arrangeIssueShowFields(mixed.document);
@@ -177,9 +177,9 @@ function testIssueShowLayout(arrangeIssueShowFields) {
   const [control, section, other] = container.children;
   check(control.matches('.rfs-show-filter') && container.children.length === 3, 'Omitted fields create no section');
   check(section.children[0].textContent === '<b>Mixed</b>' && !section.children[0].children.length, 'Title is text');
-  check(section.querySelector(':scope > .splitcontent > .splitcontentleft').firstElementChild === mixed.fields[1],
+  check(section.children[1].children[0].firstElementChild === mixed.fields[1],
         'Ordinary field in configured column');
-  check(section.querySelector(':scope > .splitcontent > .splitcontentright').children.length === 0,
+  check(section.children[1].children[1].children.length === 0,
         'Explicit empty right column');
   check(section.children[2].firstElementChild === mixed.fields[3] && originalValue.firstElementChild.matches('a'),
         'Original full-width node and its link below the columns');
@@ -197,8 +197,8 @@ function testIssueShowLayout(arrangeIssueShowFields) {
   check(snapshot(mixed.document) === grouped, 'Second execution leaves the DOM intact');
 
   const reader = issueFixture([
-    { title: 'Restricted section', left: [2, 4] },
-    { title: 'Public section', left: [1] }
+    { title: 'Restricted section', columns: 1, rows: [[2], [4]] },
+    { title: 'Public section', columns: 1, rows: [[1]] }
   ], { ordinary: [1], wide: [] });
   arrangeIssueShowFields(reader.document);
   const readerSections = reader.document.querySelectorAll('.rfs-section');
@@ -209,16 +209,16 @@ function testIssueShowLayout(arrangeIssueShowFields) {
         !reader.document.querySelectorAll('.cf_2').length && !reader.document.querySelectorAll('.cf_4').length,
         'Sections never create restricted ordinary or full-width fields from the layout');
 
-  const wideOnly = issueFixture([{ title: 'Wide only', left: [3, 9] }], { ordinary: [], wide: [3] });
+  const wideOnly = issueFixture([{ title: 'Wide only', columns: 1, rows: [[9], [3]] }], { ordinary: [], wide: [3] });
   [wideOnly.descriptionSeparator, wideOnly.description, wideOnly.attachmentsSeparator, wideOnly.attachments]
     .forEach(node => node.remove());
   arrangeIssueShowFields(wideOnly.document);
   const [wideContainer] = wideOnly.document.querySelectorAll('.rfs-show-sections');
-  check(wideOnly.attributes.children[1] === wideContainer && !wideContainer.querySelectorAll('.splitcontent').length &&
+  check(wideOnly.attributes.children[1] === wideContainer && !wideContainer.querySelectorAll('.rfs-row').length &&
         wideContainer.querySelectorAll('.attribute')[0] === wideOnly.fields[3] &&
         !wideOnly.document.querySelectorAll('.cf_9').length, 'Full-width-only ticket, omitted empty field and no columns');
 
-  const failing = issueFixture([{ title: 'Mixed', left: [1, 3] }]);
+  const failing = issueFixture([{ title: 'Mixed', columns: 1, rows: [[1], [3]] }]);
   const before = snapshot(failing.document);
   const createElement = failing.document.createElement;
   let injected = false;
@@ -242,7 +242,7 @@ function testIssueShowLayout(arrangeIssueShowFields) {
   arrangeIssueShowFields(failing.document);
   check(failing.document.querySelectorAll('.rfs-show-sections').length === 1, 'Retry after rollback succeeds');
 
-  const filterFailure = issueFixture([{ title: 'Mixed', left: [1, 3] }]);
+  const filterFailure = issueFixture([{ title: 'Mixed', columns: 1, rows: [[1], [3]] }]);
   const nativeBeforeFilter = snapshot(filterFailure.document);
   let filterErrorInjected = false;
   filterFailure.fields[3].afterClassToggle = () => {
@@ -271,7 +271,7 @@ function testIssueShowLayout(arrangeIssueShowFields) {
     ['duplicate field ID', fixture => { fixture.fields[2].className = 'attribute cf_1'; }],
     ['no fields', fixture => { Object.values(fixture.fields).forEach(field => field.remove()); }]
   ]) {
-    const fixture = issueFixture([{ title: 'Mixed', left: [1, 3] }]);
+    const fixture = issueFixture([{ title: 'Mixed', columns: 1, rows: [[1], [3]] }]);
     prepare(fixture);
     const native = snapshot(fixture.document);
     arrangeIssueShowFields(fixture.document);
@@ -280,8 +280,8 @@ function testIssueShowLayout(arrangeIssueShowFields) {
   }
 
   const filtered = issueFixture([
-    { title: 'Mixed values', left: [1, 2, 3, 4, 5] },
-    { title: 'Only empty values', left: [6, 7, 8, 9, 10] }
+    { title: 'Mixed values', columns: 2, rows: [[1, 2], [3, 4], [5, null]] },
+    { title: 'Only empty values', columns: 2, rows: [[6, 7], [8, 9], [10, null]] }
   ], { ordinary: [1, 2, 3, 4, 6, 7, 8, 9, 10], wide: [5] });
   const value = id => filtered.fields[id].querySelector(':scope > .value');
   value(2).textContent = 'Some text';
@@ -327,7 +327,27 @@ function testIssueShowLayout(arrangeIssueShowFields) {
   filtered.document.defaultView.dispatchEvent({ type: 'pageshow', persisted: true });
   check(snapshot(filtered.document) === applied, 'Returning from the browser cache resets the filter to checked');
 
-  const allEmpty = issueFixture([{ title: 'One', left: [1] }, { title: 'Two', left: [2] }], { wide: [] });
+  const partialRows = issueFixture([
+    { title: 'Rows', columns: 2, rows: [[11, 1], [2, 3], [4, 5], [12, 13]] }
+  ], { ordinary: [5, 3, 2, 1, 4], wide: [] });
+  const partialValue = id => partialRows.fields[id].querySelector(':scope > .value');
+  [1, 4, 5].forEach(id => { partialValue(id).textContent = 'Visible'; });
+  arrangeIssueShowFields(partialRows.document);
+  const [rowsSection] = partialRows.document.querySelectorAll('.rfs-section');
+  const rows = rowsSection.querySelectorAll('.rfs-row');
+  check(rows.length === 3, 'A row without any native field is omitted');
+  check(!rows[0].children[0].children.length && rows[0].children[1].firstElementChild === partialRows.fields[1],
+        'A missing native field leaves its left cell empty');
+  check(!isHidden(rows[0]) && isHidden(rows[1]) && !isHidden(rows[2]),
+        'Only the row with no visible fields is hidden by the filter');
+  check(rowsSection.querySelectorAll('.attribute').every((field, index) => field === partialRows.fields[index + 1]),
+        'Field DOM order follows rows left to right');
+  const [rowsFilter] = partialRows.document.querySelectorAll('.rfs-show-filter');
+  toggle(rowsFilter.firstElementChild, false);
+  check(!isHidden(rows[1]) && rows[1].children[0].firstElementChild === partialRows.fields[2] &&
+        rows[1].children[1].firstElementChild === partialRows.fields[3], 'Unchecking restores the hidden row in place');
+
+  const allEmpty = issueFixture([{ title: 'One', columns: 1, rows: [[1]] }, { title: 'Two', columns: 1, rows: [[2]] }], { wide: [] });
   arrangeIssueShowFields(allEmpty.document);
   const [allEmptyControl] = allEmpty.document.querySelectorAll('.rfs-show-filter');
   check(allEmptyControl.firstElementChild.checked && allEmpty.document.querySelectorAll('.rfs-section').every(isHidden) &&

@@ -128,18 +128,21 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
   end
 
   def assert_ticket_layout(sections)
+    rows = sections&.map do |section|
+      { 'title' => section['title'], 'columns' => 1, 'rows' => section['left'].map { |id| [id] } }
+    end
     get new_project_issue_path(@project), params: { issue: { tracker_id: @issue.tracker_id } }
-    assert_form_layout(sections)
+    assert_form_layout(rows)
 
     get edit_issue_path(@issue)
-    assert_form_layout(sections)
+    assert_form_layout(rows)
 
     get issue_path(@issue)
     assert_response :success
     assert_select ".issue.details .attribute.cf_#{@field.id}", count: 1
-    if sections
+    if rows
       assert_select '#rfs-issue-show-details', count: 1 do |markers|
-        assert_equal sections, JSON.parse(markers.first['data-sections'])
+        assert_equal rows, JSON.parse(markers.first['data-sections'])
       end
     else
       assert_select '#rfs-issue-show-details, #rfs-issue-show-description-bottom', count: 0

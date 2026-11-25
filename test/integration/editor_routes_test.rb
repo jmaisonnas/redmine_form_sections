@@ -83,6 +83,30 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
     end
   end
 
+  def test_editor_protects_trackers_with_explicit_rows
+    log_user('admin', 'admin')
+    tracker, other_tracker = Tracker.first(2)
+    rows = [{ 'title' => 'Explicit rows', 'columns' => 2, 'rows' => [[1, nil], [nil, 2]] }]
+    original_yaml = { 'trackers' => { tracker.id => rows } }.to_yaml
+
+    with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => original_yaml }) do
+      get EDITOR_PATH, params: { tracker_id: tracker.id }
+      assert_response :success
+      assert_select '[role="alert"]', text: I18n.t(:error_rfs_editor_row_layout), count: 1
+      assert_select '#rfs-editor-titles-form', count: 0
+
+      patch EDITOR_PATH, params: update_params(tracker, original_yaml).merge(sections_json: '[]')
+      assert_redirected_to rfs_editor_path(tracker_id: tracker.id)
+      assert_equal original_yaml, Setting.plugin_redmine_form_sections.fetch('layouts_yaml')
+
+      patch EDITOR_PATH, params: update_params(other_tracker, original_yaml)
+      assert_redirected_to rfs_editor_path(tracker_id: other_tracker.id)
+      saved = YAML.safe_load(Setting.plugin_redmine_form_sections.fetch('layouts_yaml')).fetch('trackers')
+      assert_equal rows, saved.fetch(tracker.id)
+      assert_equal [{ 'title' => 'Updated', 'left' => [1] }], saved.fetch(other_tracker.id)
+    end
+  end
+
   private
 
   def update_params(tracker, yaml)
