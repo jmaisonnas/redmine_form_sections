@@ -37,7 +37,7 @@ class RedmineFormSectionsEditorSaveConflictTest < Redmine::IntegrationTest
           params: {
             yaml_fingerprint: Digest::SHA256.hexdigest(initial_yaml),
             sections_json: [
-              { title: 'Modification locale', left: [1] }
+              { title: 'Modification locale', columns: 1, rows: [[1]] }
             ].to_json
           }
 

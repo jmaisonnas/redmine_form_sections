@@ -2,24 +2,6 @@
 
 <h2>Redmine Form Sections</h2>
 
-<template id="rfs-editor-delete-icon-template">
-  <% if respond_to?(:sprite_icon) %>
-    <%= sprite_icon('del') %>
-  <% else %>
-    <span class="icon icon-del rfs-editor-legacy-icon"
-          aria-hidden="true"></span>
-  <% end %>
-</template>
-
-<template id="rfs-editor-reorder-icon-template">
-  <% if respond_to?(:sprite_icon) %>
-    <%= sprite_icon('reorder', '') %>
-  <% else %>
-    <span class="icon-only icon-sort-handle rfs-editor-legacy-icon"
-          aria-hidden="true"></span>
-  <% end %>
-</template>
-
 <style>
   /* Carte représentant un champ personnalisé */
   .rfs-editor-preview p.rfs-editor-field {
@@ -84,7 +66,7 @@
     border: 1px solid var(--rm-border-2, #a4bacb);
     border-radius: 4px;
 
-    ccolor: var(--rm-accent, #42627b);
+    color: var(--rm-accent, #42627b);
     background: var(--rm-accent-soft, #eef4f8);
 
     font-size: 11px;
@@ -221,11 +203,6 @@
     }
   }
 
-  /* Donner une surface minimale aux colonnes vides */
-  .rfs-editor-main [data-rfs-column] {
-    min-height: 45px;
-  }
-
   /* Champs pouvant être déplacés */
   .rfs-editor-field[draggable="true"] {
     cursor: grab;
@@ -241,28 +218,6 @@
     outline: none;
     box-shadow: inset 0 -3px 0 var(--rm-accent, #4b91c2);
     border-radius: 4px;
-  }
-
-  /* Repère d insertion entre deux champs */
-  .rfs-editor-main .rfs-editor-field.rfs-editor-insert-before {
-    position: relative;
-  }
-
-  .rfs-editor-main .rfs-editor-field.rfs-editor-insert-before::before {
-    content: "";
-    position: absolute;
-
-    left: 0;
-    right: 0;
-    top: -7px;
-
-    border-top: 3px solid var(--rm-accent, #4b91c2);
-    pointer-events: none;
-  }
-
-  /* Ne pas afficher deux repères simultanément */
-  .rfs-editor-drop-hover.rfs-editor-drop-before {
-    box-shadow: none;
   }
 
   /* Suppression d une section */
@@ -350,7 +305,7 @@
   }
 
   /* Alignement des commandes et du titre de section */
-  .rfs-editor-main fieldset[data-section-index] > legend {
+  .rfs-editor-main fieldset[data-rfs-section] > legend {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -476,12 +431,12 @@
   }
 
   /* Le fieldset sert de référence au positionnement de la corbeille */
-  .rfs-editor-main fieldset[data-section-index] {
+  .rfs-editor-main fieldset[data-rfs-section] {
     position: relative;
   }
 
   /* Positionner la suppression à droite de la section */
-  .rfs-editor-main fieldset[data-section-index] > legend .rfs-editor-delete-section {
+  .rfs-editor-main fieldset[data-rfs-section] > legend .rfs-editor-delete-section {
     position: absolute;
 
     top: 0;
@@ -506,6 +461,59 @@
     );
 
     color: inherit;
+  }
+
+
+  .rfs-editor-row,
+  .rfs-editor-wide {
+    margin-block: 8px;
+    padding: 6px;
+    border: 1px solid var(--rfs-editor-border);
+    border-radius: 4px;
+  }
+
+  .rfs-editor-row-cells {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 6px;
+  }
+
+  .rfs-editor-cell {
+    min-height: 42px;
+  }
+
+  .rfs-editor-cell-free:not([hidden]),
+  .rfs-editor-cell-reserved:not([hidden]) {
+    display: block;
+    padding: 8px;
+    border: 1px dashed var(--rfs-editor-border);
+    color: var(--rm-muted, #666);
+  }
+
+  .rfs-editor-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: flex-end;
+    margin-block-start: 4px;
+  }
+
+  .rfs-editor-columns-message {
+    margin-inline-start: 6px;
+    color: var(--rm-muted, #666);
+  }
+
+  #rfs-editor-status:empty {
+    margin: 0;
+  }
+
+  #rfs-editor-placement {
+    max-width: min(36rem, 90vw);
+  }
+
+  #rfs-editor-destination {
+    max-width: 100%;
   }
 
 </style>
@@ -539,11 +547,7 @@
   </div>
 <% end %>
 
-<% if @row_layout %>
-  <div class="rfs-editor-invalid-yaml-warning" role="alert">
-    <%= l(:error_rfs_editor_row_layout) %>
-  </div>
-<% elsif @tracker %>
+<% if @tracker %>
   <div class="rfs-editor">
 
     <div class="rfs-editor-main">
@@ -604,87 +608,26 @@
 
       </div>
 
-      <% if @sections.empty? %>
-        <p id="rfs-editor-no-layout">
-          <%= l(:label_rfs_editor_empty_layout) %>
-        </p>
+      <% if @legacy_layout %>
+        <p><%= l(:text_rfs_editor_save_as_rows) %></p>
       <% end %>
 
+      <p id="rfs-editor-no-layout"<%= ' hidden' unless @sections.empty? %>>
+        <%= l(:label_rfs_editor_empty_layout) %>
+      </p>
+
       <div id="rfs-editor-section-list">
+        <% @sections.each do |section| %>
+          <%= render partial: 'section', locals: { section: section } %>
+        <% end %>
+      </div>
 
-      <% @sections.each_with_index do |section, index| %>
-
-        <% two_columns = section.key?('right') %>
-
-        <% configured_ids = section['left'] + (section['right'] || []) %>
-
-        <% full_width_ids = configured_ids.select do |id|
-            @full_width_field_ids.include?(id)
-          end %>
-
-        <% left_ids = section['left'] - full_width_ids %>
-        <% right_ids = (section['right'] || []) - full_width_ids %>
-
-        <fieldset class="box rfs-editor-preview"
-                  data-section-index="<%= index %>">
-
-          <legend>
-            <%= text_field_tag 'titles[]',
-                              section['title'],
-                              id: "rfs-editor-title-#{index}",
-                              class: 'rfs-editor-title-input',
-                              size: 30,
-                              required: true,
-                              aria: { label: l(:label_rfs_editor_section_title) } %>
-          </legend>
-
-          <% if left_ids.any? || right_ids.any? %>
-
-            <% if two_columns %>
-
-              <div class="splitcontent">
-
-                <div class="splitcontentleft" data-rfs-column="left">
-                  <% left_ids.each do |id| %>
-                    <%= render partial: 'field',
-                              locals: { id: id, full_width: false } %>
-                  <% end %>
-                </div>
-
-                <div class="splitcontentright" data-rfs-column="right">
-                  <% right_ids.each do |id| %>
-                    <%= render partial: 'field',
-                              locals: { id: id, full_width: false } %>
-                  <% end %>
-                </div>
-
-              </div>
-
-            <% else %>
-
-              <div data-rfs-column="left">
-
-                <% left_ids.each do |id| %>
-                  <%= render partial: 'field',
-                            locals: { id: id, full_width: false } %>
-                <% end %>
-
-              </div>
-
-            <% end %>
-
-          <% end %>
-
-          <% full_width_ids.each do |id| %>
-            <%= render partial: 'field',
-                      locals: { id: id, full_width: true } %>
-          <% end %>
-
-        </fieldset>
-
-      <% end %> <%# Fin de la boucle des sections %>
-
-      </div> <%# Fin de rfs-editor-section-list %>
+      <template id="rfs-editor-section-template">
+        <%= render partial: 'section', locals: { section: { 'title' => '', 'columns' => 2, 'rows' => [] } } %>
+      </template>
+      <template id="rfs-editor-row-template">
+        <%= render partial: 'row', locals: { row: [nil, nil] } %>
+      </template>
 
     <% end %> <%# Fin du formulaire %>
 
@@ -692,7 +635,7 @@
 
   <aside class="rfs-editor-unclassified rfs-editor-preview"
         data-rfs-pool="true"
-        data-field-order="<%= @available_field_ids.to_json %>">
+        data-field-order="<%= @available_field_ids.map(&:to_s).to_json %>">
 
     <h3>
       <%= l(:label_rfs_editor_unclassified_fields) %>
@@ -729,28 +672,30 @@
       <%= l(:label_rfs_editor_no_search_results) %>
     </p>
 
-    <% if @unclassified_fields.empty? %>
-
-      <p class="rfs-editor-pool-empty">
-        Tous les champs associés à ce tracker
-        sont affectés à une section.
-      </p>
-
-    <% else %>
-
-      <% @unclassified_fields.each do |field| %>
-
-        <%= render partial: 'field',
-                   locals: {
-                     id: field.id,
-                     full_width: field.full_width_layout?
-                   } %>
-
-      <% end %>
-
+    <% @unclassified_fields.each do |field| %>
+      <%= render partial: 'field', locals: { id: field.id, full_width: field.full_width_layout? } %>
     <% end %>
 
+    <p class="rfs-editor-pool-empty"<%= ' hidden' unless @unclassified_fields.empty? %>>
+      <%= l(:label_rfs_editor_all_fields_classified) %>
+    </p>
+
   </aside>
+
+  <p id="rfs-editor-status" role="status"></p>
+  <dialog id="rfs-editor-placement" aria-labelledby="rfs-editor-placement-title">
+    <form>
+      <p id="rfs-editor-placement-title"></p>
+      <label for="rfs-editor-destination"><%= l(:label_rfs_editor_destination) %></label>
+      <select id="rfs-editor-destination" required></select>
+      <p>
+        <button type="submit"><%= l(:label_rfs_editor_place_field) %></button>
+        <button type="button" data-rfs-action="cancel-placement"><%= l(:button_cancel) %></button>
+      </p>
+    </form>
+  </dialog>
+
+  <div class="rfs-editor-section-insertion-line" aria-hidden="true"></div>
 
   </div>
 <% end %>
@@ -764,1193 +709,5 @@
 </p>
 
 <script>
-(() => {
-  const saveControls = document.getElementById('rfs-editor-save-controls');
-  const form = document.getElementById('rfs-editor-titles-form');
-  const sectionsInput = document.getElementById('rfs-editor-sections-json');
-  const sectionList = document.getElementById('rfs-editor-section-list');
-
-  const trackerSelect = document.getElementById('tracker_id');
-
-  // Mémoriser le tracker réellement affiché.
-  const initialTrackerId = trackerSelect?.value ?? '';
-
-  // Cette variable est également utilisée par beforeunload.
-  let allowNavigation = false;
-
-  // Gérer le changement de tracker.
-  trackerSelect?.addEventListener('change', () => {
-
-    const hasUnsavedChanges =
-      saveControls && saveControls.style.display !== 'none';
-
-    if (hasUnsavedChanges) {
-
-      const confirmed = window.confirm(
-        <%= raw l(:text_rfs_editor_confirm_tracker_change).to_json %>
-      );
-
-      if (!confirmed) {
-
-        // Restaurer le tracker réellement affiché.
-        trackerSelect.value = initialTrackerId;
-
-        return;
-      }
-    }
-
-    // Le changement est accepté : éviter une seconde alerte.
-    allowNavigation = true;
-
-    trackerSelect.form.submit();
-
-  });
-
-  if (!saveControls || !form || !sectionsInput || !sectionList) {
-    return;
-  }
-
-  // Prévenir avant de quitter une configuration modifiée.
-  window.addEventListener('beforeunload', event => {
-
-    const hasUnsavedChanges =
-      saveControls.style.display !== 'none';
-
-    if (!hasUnsavedChanges || allowNavigation) {
-      return;
-    }
-
-    event.preventDefault();
-    event.returnValue = '';
-
-  });
-
-  // Annuler les modifications en rechargeant la configuration.
-  const cancelButton = document.getElementById('rfs-editor-cancel');
-
-  cancelButton?.addEventListener('click', () => {
-
-    // L utilisateur abandonne volontairement ses modifications.
-    allowNavigation = true;
-
-    window.location.assign(cancelButton.dataset.cancelUrl);
-
-  });
-
-  // Ne pas laisser le focus sur un titre au chargement de l éditeur.
-  window.addEventListener('load', () => {
-
-    const activeElement = document.activeElement;
-
-    if (activeElement?.matches('.rfs-editor-title-input')) {
-      activeElement.blur();
-    }
-
-  });
-
-  // Une modification de titre rend la configuration modifiée.
-  sectionList.addEventListener('input', event => {
-
-    if (!event.target.matches('.rfs-editor-title-input')) {
-      return;
-    }
-
-    saveControls.style.display = 'inline';
-  });
-
-  const validationMessages = {
-    sectionsCount: <%= raw l(:error_rfs_editor_sections_count).to_json %>,
-
-    sectionTitleRequired: <%= raw l(
-      :error_rfs_editor_section_title_required,
-      number: '__RFS_SECTION_NUMBER__'
-    ).to_json %>,
-
-    sectionFieldRequired: <%= raw l(
-      :error_rfs_editor_section_field_required,
-      title: '__RFS_SECTION_TITLE__'
-    ).to_json %>,
-
-    prepareConfiguration: <%= raw l(
-      :error_rfs_editor_prepare_configuration
-    ).to_json %>
-  };
-
-  // Préparer et valider la disposition complète avant enregistrement.
-  form.addEventListener('submit', (event) => {
-
-    try {
-      const sections = JSON.parse(sectionsInput.value);
-
-      const titleInputs = [
-        ...form.querySelectorAll('.rfs-editor-title-input')
-      ];
-
-      // Vérifier la cohérence entre les sections et leurs titres.
-      if (sections.length !== titleInputs.length) {
-        throw new Error(validationMessages.sectionsCount);
-      }
-
-      // Synchroniser les titres avec les valeurs saisies.
-      titleInputs.forEach((input, index) => {
-        sections[index].title = input.value.trim();
-      });
-
-      // Refuser les titres vides ou composés uniquement d espaces.
-      const untitledIndex = sections.findIndex(section =>
-        section.title === ''
-      );
-
-      if (untitledIndex !== -1) {
-        throw new Error(
-          validationMessages.sectionTitleRequired.replace(
-            '__RFS_SECTION_NUMBER__',
-            String(untitledIndex + 1)
-          )
-        );
-      }
-
-      // Refuser l enregistrement d une section sans champ.
-      const emptySectionIndex = sections.findIndex(section =>
-        section.left.length === 0 &&
-        (!section.right || section.right.length === 0)
-      );
-
-      if (emptySectionIndex !== -1) {
-        throw new Error(
-          validationMessages.sectionFieldRequired.replace(
-            '__RFS_SECTION_TITLE__',
-            sections[emptySectionIndex].title
-          )
-        );
-      }
-
-      // Transmettre la configuration modifiée au contrôleur.
-      sectionsInput.value = JSON.stringify(sections);
-
-      // Les validations sont passées : autoriser la navigation
-      // déclenchée par l enregistrement.
-      allowNavigation = true;
-
-    } catch (error) {
-      event.preventDefault();
-
-      alert(
-        validationMessages.prepareConfiguration +
-        ' ' +
-        error.message
-      );
-    }
-
-  });
-
-})();
-</script>
-
-<script>
-(() => {
-  const editor = document.querySelector('.rfs-editor');
-  const pool = document.querySelector('[data-rfs-pool="true"]');
-  const sectionsInput = document.getElementById('rfs-editor-sections-json');
-  const saveControls = document.getElementById('rfs-editor-save-controls');
-  const counter = document.getElementById('rfs-editor-unclassified-count');
-  const searchInput = document.getElementById('rfs-editor-field-search');
-  const clearSearchButton = document.getElementById('rfs-editor-clear-search');
-  const searchResults = document.getElementById('rfs-editor-search-results');
-  const searchCount = document.getElementById('rfs-editor-search-count');
-  const searchEmpty = document.getElementById('rfs-editor-search-empty');
-
-  if (!editor || !pool || !sectionsInput || !saveControls) return;
-
-  // Ordre natif des champs personnalisés du tracker.
-  const nativeFieldOrder = JSON.parse(pool.dataset.fieldOrder || '[]');
-
-  const nativePositions = new Map(
-    nativeFieldOrder.map((id, index) => [id, index])
-  );
-
-  let draggedCard = null;
-
-  // Retrouver les zones de dépôt, y compris celles ajoutées dynamiquement.
-  function getDropZones() {
-    return [
-      ...editor.querySelectorAll('[data-rfs-column]'),
-      pool
-    ];
-  }
-
-  // Les champs existants et associés au tracker sont déplaçables.
-  // Les champs introuvables ou non associés restent fixes pour le moment.
-  editor.querySelectorAll('.rfs-editor-field[data-field-id]').forEach(card => {
-    card.draggable = !card.classList.contains('rfs-editor-field-warning');
-  });
-
-  function clearHighlight() {
-    getDropZones().forEach(zone => {
-      zone.classList.remove(
-        'rfs-editor-drop-hover',
-        'rfs-editor-drop-before'
-      );
-    });
-
-    editor.querySelectorAll('.rfs-editor-insert-before').forEach(card => {
-      card.classList.remove('rfs-editor-insert-before');
-    });
-  }
-
-  // Déterminer devant quel champ insérer la carte déplacée.
-  function findInsertionReference(zone, pointerY) {
-    const cards = [...zone.children].filter(child =>
-      child.matches('.rfs-editor-field[data-field-id]') &&
-      child !== draggedCard
-    );
-
-    return cards.find(card => {
-      const rect = card.getBoundingClientRect();
-      const midpoint = rect.top + rect.height / 2;
-
-      return pointerY < midpoint;
-    }) || null;
-  }
-
-  // Normaliser le texte pour une recherche sans distinction
-  // entre majuscules, minuscules et caractères accentués.
-  function normalizeSearchText(value) {
-    return String(value || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .trim();
-  }
-
-  // Filtrer visuellement les champs non classés.
-  // Aucune carte n'est supprimée du DOM.
-  function applyPoolFilter() {
-    if (!searchInput) return;
-
-    const query = normalizeSearchText(searchInput.value);
-
-    const cards = [
-      ...pool.querySelectorAll(
-        ':scope > .rfs-editor-field[data-field-id]'
-      )
-    ];
-
-    let matchingCount = 0;
-
-    cards.forEach(card => {
-      const fieldId = card.dataset.fieldId || '';
-
-      const fieldName = card.querySelector(
-        '.rfs-editor-field-name'
-      )?.textContent || '';
-
-      const searchableText = normalizeSearchText(
-        `${fieldName} ID ${fieldId}`
-      );
-
-      const matches = !query || searchableText.includes(query);
-
-      card.classList.toggle('rfs-editor-filtered', !matches);
-
-      if (matches) {
-        matchingCount++;
-      }
-    });
-
-    // Afficher le nombre de résultats uniquement
-    // lorsqu'une recherche est active.
-    if (searchResults) {
-      searchResults.hidden = !query;
-    }
-
-    if (searchCount) {
-      searchCount.textContent = String(matchingCount);
-    }
-
-    // Afficher le bouton d effacement si une saisie existe.
-    if (clearSearchButton) {
-      clearSearchButton.hidden = searchInput.value.length === 0;
-    }
-
-    // Distinguer une recherche sans résultat
-    // d un panneau réellement vide.
-    if (searchEmpty) {
-      searchEmpty.hidden =
-        !query || matchingCount > 0 || cards.length === 0;
-    }
-  }
-
-  function updatePoolCounter() {
-    const count = pool.querySelectorAll(
-      ':scope > .rfs-editor-field[data-field-id]'
-    ).length;
-
-    if (counter) {
-      counter.textContent = count;
-    }
-
-    // Afficher un message si tous les champs ont été classés.
-    let emptyMessage = pool.querySelector('.rfs-editor-pool-empty');
-
-    if (!emptyMessage) {
-      emptyMessage = document.createElement('p');
-      emptyMessage.className = 'rfs-editor-pool-empty';
-      emptyMessage.textContent =
-        <%= raw l(:label_rfs_editor_all_fields_classified).to_json %>;
-      pool.appendChild(emptyMessage);
-    }
-
-    emptyMessage.hidden = count !== 0;
-
-    // Réappliquer le filtre après chaque modification du panneau.
-    applyPoolFilter();
-  }
-
-  // Début du déplacement d un champ.
-  editor.addEventListener('dragstart', event => {
-    const card = event.target.closest(
-      '.rfs-editor-field[draggable="true"][data-field-id]'
-    );
-
-    if (!card) return;
-
-    draggedCard = card;
-
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', card.dataset.fieldId);
-  });
-
-    // Survol d une zone de dépôt ou de l extérieur.
-    document.addEventListener('dragover', event => {
-      if (!draggedCard) return;
-
-      const zone = event.target instanceof Element
-        ? event.target.closest('[data-rfs-column], [data-rfs-pool]')
-        : null;
-
-      // En dehors des zones autorisées, supprimer tous les repères.
-      if (!zone || !getDropZones().includes(zone)) {
-        clearHighlight();
-        return;
-      }
-
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-
-    clearHighlight();
-    zone.classList.add('rfs-editor-drop-hover');
-
-    // Pour les champs classiques, indiquer la position d insertion.
-    if (zone !== pool && draggedCard.dataset.fullWidth !== 'true') {
-      const beforeCard = findInsertionReference(zone, event.clientY);
-
-      if (beforeCard) {
-        zone.classList.add('rfs-editor-drop-before');
-        beforeCard.classList.add('rfs-editor-insert-before');
-      }
-    }
-  });
-
-  // Dépôt du champ.
-  editor.addEventListener('drop', event => {
-    if (!draggedCard) return;
-
-    const zone = event.target.closest(
-      '[data-rfs-column], [data-rfs-pool]'
-    );
-
-    if (!zone || !getDropZones().includes(zone)) return;
-
-    event.preventDefault();
-
-    // Déterminer la position avant d effacer les repères.
-    const insertionReference =
-      zone !== pool && draggedCard.dataset.fullWidth !== 'true'
-        ? findInsertionReference(zone, event.clientY)
-        : null;
-
-    clearHighlight();
-
-    const fieldId = Number(draggedCard.dataset.fieldId);
-
-    if (!Number.isInteger(fieldId) || fieldId <= 0) return;
-
-    const sections = JSON.parse(sectionsInput.value);
-
-    if (!Array.isArray(sections)) return;
-
-    const isPool = zone === pool;
-
-    let destinationSection = null;
-    let destinationColumn = null;
-    let destinationFieldset = null;
-
-    if (!isPool) {
-      destinationFieldset = zone.closest('[data-section-index]');
-
-      if (!destinationFieldset) return;
-
-      const sectionIndex = Number(
-        destinationFieldset.dataset.sectionIndex
-      );
-
-      destinationColumn = zone.dataset.rfsColumn;
-      destinationSection = sections[sectionIndex];
-
-      if (
-        !destinationSection ||
-        !Array.isArray(destinationSection[destinationColumn])
-      ) {
-        return;
-      }
-    }
-
-    // Vérifier si le champ est déjà affecté à une section.
-    const wasConfigured = sections.some(section =>
-      ['left', 'right'].some(column =>
-        Array.isArray(section[column]) &&
-        section[column].includes(fieldId)
-      )
-    );
-
-    // Déposer dans le panneau un champ déjà non classé : aucun effet.
-    if (isPool && !wasConfigured) return;
-
-    // Retirer le champ de son affectation actuelle.
-    for (const section of sections) {
-      for (const column of ['left', 'right']) {
-        if (!Array.isArray(section[column])) continue;
-
-        const index = section[column].indexOf(fieldId);
-
-        if (index !== -1) {
-          section[column].splice(index, 1);
-        }
-      }
-    }
-
-    if (isPool) {
-      // Retour vers les champs non classés,
-      // en respectant l ordre natif de Redmine.
-
-      const fieldPosition = nativePositions.get(fieldId);
-
-      const nextCard = [
-        ...pool.querySelectorAll(':scope > .rfs-editor-field[data-field-id]')
-      ].find(card => {
-        const otherId = Number(card.dataset.fieldId);
-        const otherPosition = nativePositions.get(otherId);
-
-        return otherPosition > fieldPosition;
-      });
-
-      const emptyMessage = pool.querySelector('.rfs-editor-pool-empty');
-
-      pool.insertBefore(
-        draggedCard,
-        nextCard || emptyMessage || null
-      );
-
-    } else {
-      // Nouvelle affectation à la position choisie.
-      const beforeId = insertionReference
-        ? Number(insertionReference.dataset.fieldId)
-        : null;
-
-      const insertionIndex = destinationSection[destinationColumn]
-        .indexOf(beforeId);
-
-      if (insertionIndex === -1) {
-        // Dépôt en fin de colonne.
-        destinationSection[destinationColumn].push(fieldId);
-      } else {
-        // Dépôt avant le champ repéré.
-        destinationSection[destinationColumn].splice(
-          insertionIndex,
-          0,
-          fieldId
-        );
-      }
-
-      // Respecter la disposition pleine largeur.
-      if (draggedCard.dataset.fullWidth === 'true') {
-        destinationFieldset.appendChild(draggedCard);
-      } else {
-        zone.insertBefore(draggedCard, insertionReference);
-      }
-    }
-
-    // Actualiser le JSON qui sera envoyé à Redmine.
-    sectionsInput.value = JSON.stringify(sections);
-
-    // Une modification a été effectuée.
-    saveControls.style.display = 'inline';
-
-    updatePoolCounter();
-
-    draggedCard = null;
-  });
-
-  editor.addEventListener('dragend', () => {
-    draggedCard = null;
-    clearHighlight();
-  });
-
-  // Permettre aux autres fonctionnalités de signaler
-  // une modification du panneau des champs non classés.
-  pool.addEventListener('rfs-editor:pool-changed', updatePoolCounter);
-
-  // Filtrer immédiatement pendant la saisie.
-  if (searchInput) {
-    searchInput.addEventListener('input', applyPoolFilter);
-
-    // La touche Échap permet également d effacer la recherche.
-    searchInput.addEventListener('keydown', event => {
-      if (event.key !== 'Escape') return;
-
-      searchInput.value = '';
-      applyPoolFilter();
-    });
-  }
-
-  // Effacer la recherche et retrouver tous les champs.
-  if (clearSearchButton && searchInput) {
-    clearSearchButton.addEventListener('click', () => {
-      searchInput.value = '';
-      applyPoolFilter();
-      searchInput.focus();
-    });
-  }
-
-  updatePoolCounter();
-})();
-</script>
-
-<script>
-(() => {
-  const addButton = document.getElementById('rfs-editor-add-section');
-  const columnsSelect = document.getElementById(
-    'rfs-editor-new-section-columns'
-  );
-
-  const rfsSectionTexts = {
-    move: <%= raw l(:label_rfs_editor_move_section).to_json %>,
-    delete: <%= raw l(:label_rfs_editor_delete_section).to_json %>,
-    emptyLayout: <%= raw l(:label_rfs_editor_empty_layout).to_json %>,
-    fallbackTitle: <%= raw l(
-      :label_rfs_editor_section_number,
-      number: '__RFS_SECTION_NUMBER__'
-    ).to_json %>,
-    confirmDelete: <%= raw l(
-      :text_rfs_editor_confirm_delete_section,
-      title: '__RFS_SECTION_TITLE__'
-    ).to_json %>
-  };
-
-  const sectionList = document.getElementById('rfs-editor-section-list');
-  const pool = document.querySelector('[data-rfs-pool="true"]');
-  const sectionsInput = document.getElementById('rfs-editor-sections-json');
-  const saveControls = document.getElementById('rfs-editor-save-controls');
-  let noLayoutMessage = document.getElementById('rfs-editor-no-layout');
-
-  if (
-    !addButton ||
-    !columnsSelect ||
-    !sectionList ||
-    !pool ||
-    !sectionsInput ||
-    !saveControls
-  ) {
-    return;
-  }
-
-  // Construire une colonne pouvant recevoir des champs.
-  function createColumn(name, className = '') {
-    const column = document.createElement('div');
-
-    column.dataset.rfsColumn = name;
-
-    if (className) {
-      column.className = className;
-    }
-
-    return column;
-  }
-
-  // Ordre natif des champs associés au tracker.
-  const nativeFieldOrder = JSON.parse(pool.dataset.fieldOrder || '[]');
-
-  const nativePositions = new Map(
-    nativeFieldOrder.map((id, index) => [Number(id), index])
-  );
-
-  // Ajouter les commandes d une section.
-  function addDeleteButton(fieldset) {
-    const legend = fieldset.querySelector('legend');
-
-    if (!legend || legend.querySelector('.rfs-editor-delete-section')) {
-      return;
-    }
-
-    // Poignée de déplacement.
-    const handle = document.createElement('button');
-
-    handle.type = 'button';
-    handle.className = 'rfs-editor-section-handle';
-    handle.draggable = true;
-
-    const reorderTemplate = document.getElementById(
-      'rfs-editor-reorder-icon-template'
-    );
-
-    if (reorderTemplate) {
-      handle.appendChild(
-        reorderTemplate.content.cloneNode(true)
-      );
-    }
-    handle.setAttribute(
-      'aria-label',
-      rfsSectionTexts.move
-    );
-
-    legend.insertBefore(handle, legend.firstChild);
-
-    // Bouton de suppression.
-    const deleteButton = document.createElement('button');
-
-    deleteButton.type = 'button';
-    deleteButton.className = 'rfs-editor-delete-section';
-
-    const iconTemplate = document.getElementById(
-      'rfs-editor-delete-icon-template'
-    );
-
-    if (iconTemplate) {
-      deleteButton.appendChild(
-        iconTemplate.content.cloneNode(true)
-      );
-    }
-
-    deleteButton.setAttribute(
-      'aria-label',
-      rfsSectionTexts.delete
-    );
-
-    legend.appendChild(deleteButton);
-  }
-
-  // Remettre un champ dans le panneau de droite,
-  // à sa position native Redmine.
-  function restoreCardToPool(card) {
-    const fieldId = Number(card.dataset.fieldId);
-    const position = nativePositions.get(fieldId);
-
-    // Le champ n est pas associé à ce tracker :
-    // il ne doit pas apparaître dans les champs non classés.
-    if (position === undefined) {
-      return;
-    }
-
-    const nextCard = [
-      ...pool.querySelectorAll(':scope > .rfs-editor-field[data-field-id]')
-    ].find(other => {
-      const otherId = Number(other.dataset.fieldId);
-      const otherPosition = nativePositions.get(otherId);
-
-      return otherPosition !== undefined &&
-            otherPosition > position;
-    });
-
-    const emptyMessage = pool.querySelector('.rfs-editor-pool-empty');
-
-    pool.insertBefore(
-      card,
-      nextCard || emptyMessage || null
-    );
-  }
-
-  // Réindexer les sections après une suppression.
-  function reindexSections() {
-    sectionList.querySelectorAll(
-      'fieldset[data-section-index]'
-    ).forEach((fieldset, index) => {
-
-      fieldset.dataset.sectionIndex = String(index);
-
-      const titleInput = fieldset.querySelector('.rfs-editor-title-input');
-
-      if (titleInput) {
-        titleInput.id = `rfs-editor-title-${index}`;
-      }
-    });
-  }
-
-  // Ajouter les boutons aux sections déjà présentes
-  // lors du chargement de la page.
-  sectionList.querySelectorAll(
-    'fieldset[data-section-index]'
-  ).forEach(addDeleteButton);
-
-  // --------------------------------------------------
-  // Déplacement des sections par glisser-déposer
-  // --------------------------------------------------
-
-  let draggedSection = null;
-
-  // Créer un indicateur unique, indépendant des sections.
-  const insertionLine = document.createElement('div');
-  insertionLine.className = 'rfs-editor-section-insertion-line';
-
-  document.body.appendChild(insertionLine);
-
-
-  // Masquer l indicateur.
-  function hideSectionInsertionLine() {
-    insertionLine.style.display = 'none';
-  }
-
-
-  // Identifier la position d insertion correspondant au curseur.
-  function getSectionInsertionPosition(event) {
-
-    const sections = Array.from(
-      sectionList.querySelectorAll('fieldset[data-section-index]')
-    );
-
-    if (sections.length === 0) {
-      return null;
-    }
-
-    const rects = sections.map(section =>
-      section.getBoundingClientRect()
-    );
-
-    const containerRect = sectionList.getBoundingClientRect();
-
-    const firstRect = rects[0];
-    const lastRect = rects[rects.length - 1];
-
-    // Autoriser une petite marge avant la première section
-    // et après la dernière.
-    const verticalMargin = 15;
-
-    // Le curseur doit rester dans la zone autorisée.
-    if (
-      event.clientX < containerRect.left ||
-      event.clientX > containerRect.right ||
-      event.clientY < firstRect.top - verticalMargin ||
-      event.clientY > lastRect.bottom + verticalMargin
-    ) {
-      return null;
-    }
-
-    // Déterminer la position d insertion.
-    // Il existe N + 1 positions pour N sections.
-    let index = rects.findIndex(rect =>
-      event.clientY < rect.top + rect.height / 2
-    );
-
-    if (index === -1) {
-      index = sections.length;
-    }
-
-    let y;
-
-    if (index === 0) {
-
-      // Avant la première section.
-      y = firstRect.top - 10;
-
-    } else if (index === sections.length) {
-
-      // Après la dernière section.
-      y = lastRect.bottom + 8;
-
-    } else {
-
-      // Entre deux sections.
-      // Placer le trait plutôt près du bas de la section précédente,
-      // pour éviter le legend de la section suivante.
-      const previousRect = rects[index - 1];
-      const nextRect = rects[index];
-
-      y = previousRect.bottom +
-          (nextRect.top - previousRect.bottom) / 3;
-    }
-
-    return {
-      index: index,
-      y: y,
-      left: containerRect.left,
-      width: containerRect.width,
-      sections: sections
-    };
-  }
-
-
-  // Afficher le trait à la position calculée.
-  function showSectionInsertionLine(position) {
-
-    insertionLine.style.left = `${position.left}px`;
-    insertionLine.style.top = `${position.y - 1.5}px`;
-    insertionLine.style.width = `${position.width}px`;
-
-    insertionLine.style.display = 'block';
-  }
-
-
-  // Début du déplacement depuis une poignée.
-  sectionList.addEventListener('dragstart', event => {
-
-    const handle = event.target.closest(
-      '.rfs-editor-section-handle'
-    );
-
-    if (!handle) {
-      return;
-    }
-
-    draggedSection = handle.closest(
-      'fieldset[data-section-index]'
-    );
-
-    if (!draggedSection) {
-      return;
-    }
-
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', 'rfs-section');
-  });
-
-
-  // Déplacement de la souris.
-  document.addEventListener('dragover', event => {
-
-    if (!draggedSection) {
-      return;
-    }
-
-    const position = getSectionInsertionPosition(event);
-
-    if (!position) {
-      hideSectionInsertionLine();
-      return;
-    }
-
-    // Autoriser le dépôt sur cette position.
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-
-    showSectionInsertionLine(position);
-  });
-
-
-  // Dépôt de la section.
-  document.addEventListener('drop', event => {
-
-    if (!draggedSection) {
-      return;
-    }
-
-    const position = getSectionInsertionPosition(event);
-
-    hideSectionInsertionLine();
-
-    if (!position) {
-      draggedSection = null;
-      return;
-    }
-
-    event.preventDefault();
-
-    const originalIndex = position.sections.indexOf(
-      draggedSection
-    );
-
-    const insertionIndex = position.index;
-
-    // Aucun déplacement réel.
-    if (
-      insertionIndex === originalIndex ||
-      insertionIndex === originalIndex + 1
-    ) {
-      draggedSection = null;
-      return;
-    }
-
-    // Configuration avant modification du DOM.
-    const sections = JSON.parse(sectionsInput.value);
-
-    // Insérer la section à sa nouvelle position.
-    const referenceSection =
-      position.sections[insertionIndex] || null;
-
-    sectionList.insertBefore(
-      draggedSection,
-      referenceSection
-    );
-
-    // Reconstruire la configuration dans le nouvel ordre.
-    // Les anciens data-section-index permettent de retrouver
-    // la configuration correspondant à chaque section.
-    const reorderedSections = Array.from(
-      sectionList.querySelectorAll('fieldset[data-section-index]')
-    ).map(fieldset =>
-      sections[Number(fieldset.dataset.sectionIndex)]
-    );
-
-    sectionsInput.value = JSON.stringify(reorderedSections);
-
-    // Réindexer les sections et les champs de titre.
-    reindexSections();
-
-    // Signaler une modification non enregistrée.
-    saveControls.style.display = 'inline';
-
-    draggedSection = null;
-  });
-
-
-  // Fin du déplacement, y compris si le dépôt est annulé.
-  sectionList.addEventListener('dragend', () => {
-
-    draggedSection = null;
-    hideSectionInsertionLine();
-  });
-
-  // Gérer le clic sur un bouton de suppression.
-  sectionList.addEventListener('click', event => {
-    const button = event.target.closest('.rfs-editor-delete-section');
-
-    if (!button) return;
-
-    const fieldset = button.closest('fieldset[data-section-index]');
-
-    if (!fieldset) return;
-
-    const sectionIndex = Number(fieldset.dataset.sectionIndex);
-    const sections = JSON.parse(sectionsInput.value);
-
-    if (!Array.isArray(sections) || !sections[sectionIndex]) {
-      return;
-    }
-
-    // Récupérer le titre éventuellement modifié dans l éditeur.
-    const titleInput = fieldset.querySelector('.rfs-editor-title-input');
-
-    const title = titleInput?.value.trim() ||
-                  sections[sectionIndex].title ||
-                  rfsSectionTexts.fallbackTitle.replace(
-                    '__RFS_SECTION_NUMBER__',
-                    String(sectionIndex + 1)
-                  );
-
-    const confirmed = window.confirm(
-      rfsSectionTexts.confirmDelete.replace(
-        '__RFS_SECTION_TITLE__',
-        title
-      )
-    );
-
-    if (!confirmed) return;
-
-    // Récupérer les cartes contenues dans la section.
-    const cards = [
-      ...fieldset.querySelectorAll('.rfs-editor-field[data-field-id]')
-    ];
-
-    // Restituer les champs associés au tracker.
-    cards.forEach(restoreCardToPool);
-
-    // Retirer la section du JSON de travail.
-    sections.splice(sectionIndex, 1);
-    sectionsInput.value = JSON.stringify(sections);
-
-    // Supprimer la section du DOM.
-    fieldset.remove();
-
-    // Mettre à jour les indices des sections restantes.
-    reindexSections();
-
-    // Actualiser le compteur et le message du panneau de droite.
-    pool.dispatchEvent(new Event('rfs-editor:pool-changed'));
-
-    // Afficher Enregistrer / Annuler.
-    saveControls.style.display = 'inline';
-
-    // Si aucune section ne reste, réafficher le message natif.
-    if (sections.length === 0) {
-      if (!noLayoutMessage) {
-        noLayoutMessage = document.createElement('p');
-        noLayoutMessage.id = 'rfs-editor-no-layout';
-        noLayoutMessage.textContent = rfsSectionTexts.emptyLayout;
-
-        sectionList.before(noLayoutMessage);
-      }
-
-      noLayoutMessage.hidden = false;
-
-    }
-  });
-
-  // Retirer de la configuration un champ introuvable
-  // ou non associé au tracker.
-  sectionList.addEventListener('click', event => {
-    const button = event.target.closest(
-      '.rfs-editor-remove-invalid-field'
-    );
-
-    if (!button) return;
-
-    const card = button.closest(
-      '.rfs-editor-field-warning[data-field-id]'
-    );
-
-    const fieldset = card?.closest(
-      'fieldset[data-section-index]'
-    );
-
-    if (!fieldset) return;
-
-    const sectionIndex = Number(fieldset.dataset.sectionIndex);
-    const fieldId = Number(card.dataset.fieldId);
-
-    if (!Number.isInteger(fieldId) || fieldId <= 0) return;
-
-    const sections = JSON.parse(sectionsInput.value);
-
-    if (!Array.isArray(sections) || !sections[sectionIndex]) {
-      return;
-    }
-
-    const section = sections[sectionIndex];
-    let removed = false;
-
-    // Retirer toutes les références éventuelles à ce champ
-    // dans la section concernée.
-    for (const column of ['left', 'right']) {
-      if (!Array.isArray(section[column])) continue;
-
-      const previousLength = section[column].length;
-
-      section[column] = section[column].filter(
-        id => Number(id) !== fieldId
-      );
-
-      if (section[column].length !== previousLength) {
-        removed = true;
-      }
-    }
-
-    if (!removed) return;
-
-    // Actualiser la configuration de travail.
-    sectionsInput.value = JSON.stringify(sections);
-
-    // Retirer les cartes correspondant à ce champ
-    // dans cette section.
-    fieldset.querySelectorAll(
-      `.rfs-editor-field-warning[data-field-id="${fieldId}"]`
-    ).forEach(element => element.remove());
-
-    // Signaler une modification non enregistrée.
-    saveControls.style.display = 'inline';
-  });
-
-  addButton.addEventListener('click', () => {
-
-    // Configuration actuellement présente dans l éditeur.
-    const sections = JSON.parse(sectionsInput.value);
-
-    if (!Array.isArray(sections)) {
-      alert(<%= raw l(:error_rfs_editor_invalid_sections).to_json %>);
-      return;
-    }
-
-    const sectionIndex = sections.length;
-    const twoColumns = columnsSelect.value === '2';
-
-    // Préparer la nouvelle section.
-    const section = {
-      title: '',
-      left: []
-    };
-
-    if (twoColumns) {
-      section.right = [];
-    }
-
-    // Créer le fieldset.
-    const fieldset = document.createElement('fieldset');
-
-    fieldset.className = 'box rfs-editor-preview';
-    fieldset.dataset.sectionIndex = String(sectionIndex);
-
-    // Créer la légende et son titre directement modifiable.
-    const legend = document.createElement('legend');
-
-    const titleInput = document.createElement('input');
-
-    titleInput.type = 'text';
-    titleInput.name = 'titles[]';
-    titleInput.id = `rfs-editor-title-${sectionIndex}`;
-    titleInput.className = 'rfs-editor-title-input';
-
-    titleInput.placeholder =
-      <%= raw l(:label_rfs_editor_section_title).to_json %>;
-    titleInput.required = true;
-    titleInput.size = 30;
-
-    titleInput.setAttribute(
-      'aria-label',
-      <%= raw l(:label_rfs_editor_section_title).to_json %>
-    );
-
-    legend.appendChild(titleInput);
-
-    fieldset.appendChild(legend);
-
-    // Créer les colonnes.
-    if (twoColumns) {
-      const splitcontent = document.createElement('div');
-      splitcontent.className = 'splitcontent';
-
-      const left = createColumn('left', 'splitcontentleft');
-      const right = createColumn('right', 'splitcontentright');
-
-      splitcontent.appendChild(left);
-      splitcontent.appendChild(right);
-
-      fieldset.appendChild(splitcontent);
-
-    } else {
-      const left = createColumn('left');
-
-      fieldset.appendChild(left);
-    }
-
-    // Ajouter le bouton de suppression.
-    addDeleteButton(fieldset);
-
-    // Ajouter la section dans l interface.
-    sectionList.appendChild(fieldset);
-
-    // Ajouter la section dans le JSON de travail.
-    sections.push(section);
-    sectionsInput.value = JSON.stringify(sections);
-
-    // Masquer le message indiquant l absence de configuration.
-    if (noLayoutMessage) {
-      noLayoutMessage.hidden = true;
-    }
-
-    // Afficher les actions Enregistrer / Annuler.
-    saveControls.style.display = 'inline';
-
-    // Placer le curseur dans le titre.
-    titleInput.focus();
-
-  });
-})();
+<%= render partial: 'redmine_form_sections_editor/editor', formats: [:js] %>
 </script>

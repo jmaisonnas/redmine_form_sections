@@ -19,9 +19,8 @@ class RedmineFormSectionsEditorController < ApplicationController
 
     return unless @tracker
 
-    @sections = config&.dig('trackers', @tracker.id) || []
-    @row_layout = @sections.any? { |section| section.key?('rows') }
-    return if @row_layout
+    sections = config&.dig('trackers', @tracker.id) || []
+    @legacy_layout = sections.any? { |section| section.key?('left') }
 
     # Champs personnalisés associés au tracker sélectionné.
     @available_fields = @tracker.custom_fields.order(:position, :id)
@@ -30,8 +29,8 @@ class RedmineFormSectionsEditorController < ApplicationController
     @yaml_fingerprint = Digest::SHA256.hexdigest(yaml_text.to_s)
 
     # Identifiants des champs déclarés dans les sections.
-    configured_ids = @sections.flat_map do |section|
-      section['left'] + (section['right'] || [])
+    configured_ids = sections.flat_map do |section|
+      section['rows'] ? section['rows'].flatten.compact : section['left'] + (section['right'] || [])
     end.uniq
 
     # Champs associés au tracker mais absents des sections.
@@ -53,9 +52,10 @@ class RedmineFormSectionsEditorController < ApplicationController
     @available_field_ids = available_fields_by_id.keys
 
     # Identifier les champs configurés en pleine largeur.
-    @full_width_field_ids = configured_fields.values
+    @full_width_field_ids = @fields_by_id.values
       .select(&:full_width_layout?)
       .map(&:id)
+    @sections = RedmineFormSections::LayoutProvider.normalize_sections(sections, @full_width_field_ids)
   end
 
   def update

@@ -25,6 +25,10 @@ module RedmineFormSections
       end
       full_width_ids = IssueCustomField.where(id: legacy_ids).select(&:full_width_layout?).map(&:id)
 
+      normalize_sections(sections, full_width_ids)
+    end
+
+    def self.normalize_sections(sections, full_width_ids)
       sections.map do |section|
         section.key?('rows') ? section : legacy_section_to_rows(section, full_width_ids)
       end

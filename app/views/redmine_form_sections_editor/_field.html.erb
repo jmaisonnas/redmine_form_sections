@@ -45,7 +45,8 @@
 
 <p class="rfs-editor-field <%= 'rfs-editor-field-warning' if missing || unassociated %>"
    data-field-id="<%= id %>"
-   data-full-width="<%= full_width %>">
+   data-full-width="<%= full_width %>"
+   draggable="<%= !missing && !unassociated %>">
 
   <span class="rfs-editor-field-type"
         title="<%= h(type_label) %>">
@@ -89,6 +90,11 @@
             class="rfs-editor-remove-invalid-field"
             aria-label="<%= h(l(:label_rfs_editor_remove_invalid_field)) %>">
       ×
+    </button>
+  <% else %>
+    <button type="button" data-rfs-action="place-field"
+            aria-label="<%= l(:label_rfs_editor_move_named_field, name: field.name) %>">
+      <%= l(:label_rfs_editor_move_field) %>
     </button>
   <% end %>
 

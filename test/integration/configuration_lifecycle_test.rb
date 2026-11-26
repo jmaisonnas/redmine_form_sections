@@ -47,7 +47,7 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
 
   def test_visual_editor_can_remove_the_last_tracker_layout_and_create_another
     initial = sections('Existing layout')
-    replacement = sections('New layout')
+    replacement = [{ 'title' => 'New layout', 'columns' => 1, 'rows' => [[@field.id]] }]
     other_tracker = @project.trackers.where.not(id: @issue.tracker_id).first!
     other_sections = sections('Other tracker')
     yaml = { 'trackers' => { @issue.tracker_id => initial, other_tracker.id => other_sections } }.to_yaml
@@ -123,14 +123,12 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
     assert_select '.rfs-editor-invalid-yaml-warning', count: 0
     assert_select '#rfs-editor-section-list fieldset', count: sections.length
     assert_select '#rfs-editor-sections-json', count: 1 do |inputs|
-      assert_equal sections, JSON.parse(inputs.first['value'])
+      assert_equal normalized_sections(sections), JSON.parse(inputs.first['value'])
     end
   end
 
   def assert_ticket_layout(sections)
-    rows = sections&.map do |section|
-      { 'title' => section['title'], 'columns' => 1, 'rows' => section['left'].map { |id| [id] } }
-    end
+    rows = normalized_sections(sections)
     get new_project_issue_path(@project), params: { issue: { tracker_id: @issue.tracker_id } }
     assert_form_layout(rows)
 
@@ -147,6 +145,12 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
     else
       assert_select '#rfs-issue-show-details, #rfs-issue-show-description-bottom', count: 0
       assert_select '.rfs-show-filter', count: 0
+    end
+  end
+
+  def normalized_sections(sections)
+    sections&.map do |section|
+      section['rows'] ? section : { 'title' => section['title'], 'columns' => 1, 'rows' => section['left'].map { |id| [id] } }
     end
   end
 

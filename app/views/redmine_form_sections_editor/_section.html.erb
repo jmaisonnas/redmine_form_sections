@@ -1,0 +1,47 @@
+<fieldset class="box rfs-editor-preview" data-rfs-section>
+  <legend>
+    <button type="button" draggable="true" class="rfs-editor-section-handle"
+            aria-label="<%= l(:label_rfs_editor_move_section) %>" title="<%= l(:label_rfs_editor_move_section) %>">
+      <% if respond_to?(:sprite_icon) %>
+        <%= sprite_icon('reorder', '') %>
+      <% else %>
+        <span class="icon-only icon-sort-handle rfs-editor-legacy-icon" aria-hidden="true"></span>
+      <% end %>
+    </button>
+    <input type="text" value="<%= section['title'] %>" class="rfs-editor-title-input" size="30" required
+           placeholder="<%= l(:label_rfs_editor_section_title) %>"
+           aria-label="<%= l(:label_rfs_editor_section_title) %>">
+    <button type="button" class="rfs-editor-delete-section" data-rfs-action="delete-section"
+            aria-label="<%= l(:label_rfs_editor_delete_section) %>" title="<%= l(:label_rfs_editor_delete_section) %>">
+      <% if respond_to?(:sprite_icon) %>
+        <%= sprite_icon('del') %>
+      <% else %>
+        <span class="icon icon-del rfs-editor-legacy-icon" aria-hidden="true"></span>
+      <% end %>
+    </button>
+  </legend>
+
+  <label>
+    <%= l(:label_rfs_editor_columns) %>
+    <select data-rfs-columns>
+      <%= options_for_select([[l(:label_rfs_editor_one_column), 1], [l(:label_rfs_editor_two_columns), 2]], section['columns']) %>
+    </select>
+  </label>
+  <span class="rfs-editor-columns-message" hidden><%= l(:text_rfs_editor_right_occupied) %></span>
+
+  <div data-rfs-rows>
+    <% section['rows'].each do |row| %>
+      <%= render partial: 'row', locals: { row: row } %>
+    <% end %>
+  </div>
+  <button type="button" data-rfs-action="add-row"><%= l(:label_rfs_editor_add_row) %></button>
+
+  <div class="rfs-editor-wide" data-rfs-wide>
+    <span><%= l(:label_rfs_editor_full_width) %></span>
+    <% section['rows'].flatten.compact.each do |id| %>
+      <% if @full_width_field_ids.include?(id) %>
+        <%= render partial: 'field', locals: { id: id, full_width: true } %>
+      <% end %>
+    <% end %>
+  </div>
+</fieldset>

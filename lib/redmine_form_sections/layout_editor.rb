@@ -19,9 +19,8 @@ module RedmineFormSections
         raise ArgumentError
       end
 
-      current_sections = config['trackers'].fetch(id, [])
-      if current_sections.any? { |section| section.key?('rows') }
-        raise LayoutProvider::InvalidConfiguration.new(:error_rfs_editor_row_layout)
+      unless sections.is_a?(Array) && sections.all? { |section| section.is_a?(Hash) && section.key?('rows') }
+        raise LayoutProvider::InvalidConfiguration.new(:error_rfs_editor_invalid_layout)
       end
 
       # Modifier uniquement la configuration du tracker concerné.
@@ -33,19 +32,31 @@ module RedmineFormSections
 
       else
 
-        config['trackers'][id] = sections
+        # Le navigateur transmet les IDs comme texte décimal pour les conserver sans perte.
+        config['trackers'][id] = sections.map do |section|
+          rows = section['rows']
+          next section unless rows.is_a?(Array)
+
+          section.merge('rows' => rows.map do |row|
+            next row unless row.is_a?(Array)
+
+            row.map do |field_id|
+              field_id.is_a?(String) && field_id.match?(/\A[1-9][0-9]*\z/) ? field_id.to_i : field_id
+            end
+          end)
+        end
 
       end
 
-      # Reconstruire le YAML.
-      new_yaml = YAML.dump(config)
-
-      # Valider la configuration complète avant de la retourner.
-      RedmineFormSections::LayoutProvider.parse_config!(
-        new_yaml
+      # Valider avant de retirer les lignes entièrement vides.
+      config = RedmineFormSections::LayoutProvider.parse_config!(
+        YAML.dump(config)
       )
 
-      new_yaml
+      config['trackers'].fetch(id, []).each do |section|
+        section['rows'].reject! { |row| row.all?(&:nil?) }
+      end
+      YAML.dump(config)
 
     rescue ArgumentError, TypeError
 

@@ -1,0 +1,474 @@
+(() => {
+  const saveControls = document.getElementById('rfs-editor-save-controls');
+  const trackerSelect = document.getElementById('tracker_id');
+  const initialTrackerId = trackerSelect?.value;
+  let allowNavigation = false;
+
+  <% labels = %w[
+       label_rfs_editor_section_number label_rfs_editor_row_position label_rfs_editor_new_row_position
+       label_rfs_editor_single_cell label_rfs_editor_left label_rfs_editor_right label_rfs_editor_full_width
+       label_rfs_editor_unclassified_fields error_rfs_editor_section_title_required
+       error_rfs_editor_section_field_required text_rfs_editor_confirm_tracker_change
+       text_rfs_editor_confirm_delete_section text_rfs_editor_confirm_delete_row text_rfs_editor_field_moved
+       text_rfs_editor_invalid_destination text_rfs_editor_no_destination
+     ].to_h do |key|
+       [key.sub(/\A(?:label|text|error)_rfs_editor_/, ''), l(key.to_sym, number: '%{number}', side: '%{side}', title: '%{title}')]
+     end %>
+  const labels = <%= raw json_escape(labels.to_json) %>;
+  const translate = (key, values) => labels[key].replace(/%\{(\w+)\}/g, (match, name) => values?.[name] ?? match);
+  const isDirty = () => saveControls && saveControls.style.display !== 'none';
+  const markDirty = () => { saveControls.style.display = 'inline'; };
+
+  trackerSelect?.addEventListener('change', () => {
+    if (isDirty() && !window.confirm(labels.confirm_tracker_change)) {
+      trackerSelect.value = initialTrackerId;
+      return;
+    }
+
+    allowNavigation = true;
+    trackerSelect.form.submit();
+  });
+
+  const editor = document.querySelector('.rfs-editor');
+  if (!editor) return;
+
+  const form = document.getElementById('rfs-editor-titles-form');
+  const sectionList = document.getElementById('rfs-editor-section-list');
+  const sectionsInput = document.getElementById('rfs-editor-sections-json');
+  const emptyLayout = document.getElementById('rfs-editor-no-layout');
+  const addSection = document.getElementById('rfs-editor-add-section');
+  const newSectionColumns = document.getElementById('rfs-editor-new-section-columns');
+  const sectionTemplate = document.getElementById('rfs-editor-section-template').content.firstElementChild;
+  const rowTemplate = document.getElementById('rfs-editor-row-template').content.firstElementChild;
+
+  const pool = editor.querySelector('[data-rfs-pool]');
+  const search = document.getElementById('rfs-editor-field-search');
+  const clearSearch = document.getElementById('rfs-editor-clear-search');
+  const poolOrder = JSON.parse(pool.dataset.fieldOrder);
+  const poolPositions = new Map(poolOrder.map((id, index) => [id, index]));
+  const cards = new Map([...editor.querySelectorAll('.rfs-editor-field')].map(card => [card.dataset.fieldId, card]));
+
+  const status = document.getElementById('rfs-editor-status');
+  const dialog = document.getElementById('rfs-editor-placement');
+  const destinationSelect = document.getElementById('rfs-editor-destination');
+  const insertionLine = editor.querySelector('.rfs-editor-section-insertion-line');
+  let draggedCard = null;
+  let draggedSection = null;
+  let highlighted = null;
+  let placementCard = null;
+  let placementTrigger = null;
+  let destinations = [];
+
+  const sections = () => [...sectionList.querySelectorAll('[data-rfs-section]')];
+  const rows = section => [...section.querySelector('[data-rfs-rows]').children];
+  const cells = row => [...row.querySelectorAll('[data-rfs-cell]')];
+  const cellId = cell => cell.dataset.rfsWideId || cell.querySelector('.rfs-editor-field')?.dataset.fieldId || null;
+  const columnCount = section => Number(section.querySelector('[data-rfs-columns]').value);
+  const titleInput = section => section.querySelector('.rfs-editor-title-input');
+  const wideBox = section => section.querySelector('[data-rfs-wide]');
+  const cardIsWide = card => card.dataset.fullWidth === 'true';
+
+  function updateSection(section) {
+    const sectionRows = rows(section);
+    const rightOccupied = sectionRows.some(row => {
+      const right = cells(row)[1];
+      return right && cellId(right);
+    });
+    section.querySelector('[data-rfs-columns] option[value="1"]').disabled = rightOccupied;
+    section.querySelector('.rfs-editor-columns-message').hidden = !rightOccupied;
+
+    sectionRows.forEach((row, index) => {
+      row.querySelector('[data-rfs-action="row-up"]').disabled = index === 0;
+      row.querySelector('[data-rfs-action="row-down"]').disabled = index === sectionRows.length - 1;
+      for (const cell of cells(row)) {
+        const wideId = cell.dataset.rfsWideId;
+        cell.querySelector('.rfs-editor-cell-free').hidden = cellId(cell) !== null;
+        cell.querySelector('.rfs-editor-cell-reserved').hidden = !wideId;
+        if (wideId) wideBox(section).append(cards.get(wideId));
+      }
+    });
+  }
+
+  function normalizeSearch(value) {
+    return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  }
+
+  function updatePool() {
+    const query = normalizeSearch(search.value);
+    const poolCards = [...pool.querySelectorAll('.rfs-editor-field')];
+    let matches = 0;
+    for (const card of poolCards) {
+      const name = card.querySelector('.rfs-editor-field-name').textContent;
+      const found = normalizeSearch(name + ' ID ' + card.dataset.fieldId).includes(query);
+      card.classList.toggle('rfs-editor-filtered', !found);
+      if (found) matches++;
+    }
+
+    document.getElementById('rfs-editor-unclassified-count').textContent = poolCards.length;
+    document.getElementById('rfs-editor-search-count').textContent = matches;
+    document.getElementById('rfs-editor-search-results').hidden = !query;
+    document.getElementById('rfs-editor-search-empty').hidden = !query || matches > 0 || poolCards.length === 0;
+    pool.querySelector('.rfs-editor-pool-empty').hidden = poolCards.length !== 0;
+    clearSearch.hidden = search.value.length === 0;
+  }
+
+  function returnToPool(card) {
+    const position = poolPositions.get(card.dataset.fieldId);
+    if (position === undefined) {
+      cards.delete(card.dataset.fieldId);
+      card.remove();
+      return;
+    }
+
+    const next = [...pool.querySelectorAll('.rfs-editor-field')]
+      .find(other => poolPositions.get(other.dataset.fieldId) > position);
+    pool.insertBefore(card, next || pool.querySelector('.rfs-editor-pool-empty'));
+  }
+
+  function appendRow(section) {
+    const row = rowTemplate.cloneNode(true);
+    if (columnCount(section) === 1) cells(row)[1].remove();
+    section.querySelector('[data-rfs-rows]').append(row);
+    return row;
+  }
+
+  function sourceCell(card) {
+    if (!cardIsWide(card)) return card.closest('[data-rfs-cell]');
+    const section = card.closest('[data-rfs-section]');
+    return section?.querySelector('[data-rfs-wide-id="' + card.dataset.fieldId + '"]');
+  }
+
+  function canPlace(card, target) {
+    if (!target) return false;
+    if (target === pool) return !pool.contains(card);
+    if (cardIsWide(card)) return target.hasAttribute('data-rfs-wide') && !target.contains(card);
+    return target.hasAttribute('data-rfs-cell') && cellId(target) === null;
+  }
+
+  function focusCard(card) {
+    if (pool.contains(card) && card.classList.contains('rfs-editor-filtered')) {
+      search.focus();
+    } else {
+      card.querySelector('button').focus();
+    }
+  }
+
+  function moveField(card, target) {
+    if (!canPlace(card, target)) return false;
+
+    const origin = sourceCell(card);
+    const source = card.closest('[data-rfs-section]');
+    const destination = target.closest('[data-rfs-section]');
+    if (origin) delete origin.dataset.rfsWideId;
+    if (target === pool) {
+      returnToPool(card);
+    } else if (cardIsWide(card)) {
+      cells(appendRow(destination))[0].dataset.rfsWideId = card.dataset.fieldId;
+      target.append(card);
+    } else {
+      target.prepend(card);
+    }
+    if (source && source !== destination) updateSection(source);
+    if (destination) updateSection(destination);
+    updatePool();
+    status.textContent = labels.field_moved;
+    markDirty();
+    return true;
+  }
+
+  function sectionTitle(section, index) {
+    return titleInput(section).value.trim() || translate('section_number', {number: index + 1});
+  }
+
+  function openPlacement(button) {
+    placementCard = button.closest('.rfs-editor-field');
+    destinations = [];
+    const offer = (label, destination) => {
+      destinationSelect.add(new Option(label, destinations.length));
+      destinations.push(destination);
+    };
+
+    document.getElementById('rfs-editor-placement-title').textContent = button.getAttribute('aria-label');
+    destinationSelect.replaceChildren();
+    if (canPlace(placementCard, pool)) offer(labels.unclassified_fields, {target: pool});
+
+    sections().forEach((section, index) => {
+      const title = sectionTitle(section, index);
+      const offerInSection = (label, destination) => offer(title + ' — ' + label, destination);
+      if (cardIsWide(placementCard)) {
+        const target = wideBox(section);
+        if (canPlace(placementCard, target)) offerInSection(labels.full_width, {target});
+        return;
+      }
+
+      const twoColumns = columnCount(section) === 2;
+      const sideName = index => twoColumns ? (index === 0 ? labels.left : labels.right) : labels.single_cell;
+      rows(section).forEach((row, rowIndex) => {
+        cells(row).forEach((cell, index) => {
+          if (canPlace(placementCard, cell)) {
+            offerInSection(translate('row_position', {number: rowIndex + 1, side: sideName(index)}), {target: cell});
+          }
+        });
+      });
+      for (let side = 0; side < columnCount(section); side++) {
+        offerInSection(translate('new_row_position', {side: sideName(side)}), {section, side});
+      }
+    });
+
+    if (!destinations.length) {
+      status.textContent = labels.no_destination;
+      return;
+    }
+
+    placementTrigger = button;
+    dialog.showModal();
+    destinationSelect.focus();
+  }
+
+  dialog.querySelector('form').addEventListener('submit', event => {
+    event.preventDefault();
+    const destination = destinations[Number(destinationSelect.value)];
+    if (!destination) return;
+    const target = destination.target || cells(appendRow(destination.section))[destination.side];
+    if (!moveField(placementCard, target)) return;
+
+    dialog.close();
+  });
+
+  dialog.addEventListener('close', () => {
+    if (placementTrigger) focusCard(placementTrigger.closest('.rfs-editor-field'));
+    placementTrigger = null;
+    placementCard = null;
+  });
+
+  function deleteRow(section, row) {
+    const ids = cells(row).map(cellId).filter(Boolean);
+    if (ids.length && !window.confirm(labels.confirm_delete_row)) return;
+
+    const next = row.nextElementSibling || row.previousElementSibling;
+    ids.forEach(id => returnToPool(cards.get(id)));
+    row.remove();
+    updateSection(section);
+    updatePool();
+    (next?.querySelector('[data-rfs-action="delete-row"]') || section.querySelector('[data-rfs-action="add-row"]')).focus();
+    markDirty();
+  }
+
+  editor.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const section = button.closest('[data-rfs-section]');
+    const row = button.closest('.rfs-editor-row');
+
+    switch (button.dataset.rfsAction) {
+      case 'place-field':
+        openPlacement(button);
+        return;
+      case 'cancel-placement':
+        dialog.close();
+        return;
+      case 'add-row': {
+        const newRow = appendRow(section);
+        updateSection(section);
+        newRow.querySelector('[data-rfs-action="delete-row"]').focus();
+        break;
+      }
+      case 'row-up':
+      case 'row-down': {
+        const up = button.dataset.rfsAction === 'row-up';
+        const neighbor = up ? row.previousElementSibling : row.nextElementSibling;
+        if (!neighbor) return;
+        if (up) neighbor.before(row);
+        else neighbor.after(row);
+        updateSection(section);
+        if (button.disabled) row.querySelector('[data-rfs-action="delete-row"]').focus();
+        else button.focus();
+        break;
+      }
+      case 'delete-row':
+        deleteRow(section, row);
+        return;
+      case 'delete-section': {
+        const title = sectionTitle(section, sections().indexOf(section));
+        if (!window.confirm(translate('confirm_delete_section', {title}))) return;
+        section.querySelectorAll('.rfs-editor-field').forEach(returnToPool);
+        const next = section.nextElementSibling || section.previousElementSibling;
+        section.remove();
+        emptyLayout.hidden = sections().length > 0;
+        updatePool();
+        (next ? titleInput(next) : addSection).focus();
+        break;
+      }
+      default: {
+        if (!button.classList.contains('rfs-editor-remove-invalid-field')) return;
+        const card = button.closest('.rfs-editor-field');
+        const cell = sourceCell(card);
+        if (cell) delete cell.dataset.rfsWideId;
+        returnToPool(card);
+        updateSection(section);
+        section.querySelector('[data-rfs-action="add-row"]').focus();
+      }
+    }
+    markDirty();
+  });
+
+  addSection.addEventListener('click', () => {
+    const section = sectionTemplate.cloneNode(true);
+    section.querySelector('[data-rfs-columns]').value = newSectionColumns.value;
+    sectionList.append(section);
+    appendRow(section);
+    updateSection(section);
+    emptyLayout.hidden = true;
+    titleInput(section).focus();
+    markDirty();
+  });
+
+  sectionList.addEventListener('change', event => {
+    if (!event.target.matches('[data-rfs-columns]')) return;
+    const section = event.target.closest('[data-rfs-section]');
+    const sectionRows = rows(section);
+
+    if (columnCount(section) === 1 && sectionRows.some(row => cells(row)[1] && cellId(cells(row)[1]))) {
+      event.target.value = '2';
+      return;
+    }
+
+    sectionRows.forEach(row => {
+      const rowCells = cells(row);
+      if (columnCount(section) === 1) rowCells[1]?.remove();
+      else if (rowCells.length === 1) rowCells[0].after(cells(rowTemplate)[1].cloneNode(true));
+    });
+    updateSection(section);
+    markDirty();
+  });
+
+  function clearHighlight() {
+    highlighted?.classList.remove('rfs-editor-drop-hover');
+    highlighted = null;
+    insertionLine.style.display = '';
+  }
+
+  function sectionInsertion(event) {
+    const bounds = sectionList.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top - 15 || event.clientY > bounds.bottom + 15) return null;
+
+    const before = sections().find(section => {
+      const box = section.getBoundingClientRect();
+      return event.clientY < box.top + box.height / 2;
+    });
+    return {before, top: before ? before.getBoundingClientRect().top - 4 : bounds.bottom + 4, bounds};
+  }
+
+  editor.addEventListener('dragstart', event => {
+    draggedCard = event.target.closest('.rfs-editor-field[draggable="true"]');
+    if (event.target.closest('.rfs-editor-section-handle')) {
+      draggedSection = event.target.closest('[data-rfs-section]');
+    }
+    if (!draggedCard && !draggedSection) return;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', draggedCard?.dataset.fieldId || 'rfs-section');
+  });
+
+  editor.addEventListener('dragover', event => {
+    clearHighlight();
+    if (draggedSection) {
+      const position = sectionInsertion(event);
+      if (!position) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      insertionLine.style.left = position.bounds.left + 'px';
+      insertionLine.style.width = position.bounds.width + 'px';
+      insertionLine.style.top = position.top + 'px';
+      insertionLine.style.display = 'block';
+      return;
+    }
+    if (!draggedCard) return;
+
+    const target = event.target.closest('[data-rfs-cell], [data-rfs-wide], [data-rfs-pool]');
+    if (!target) return;
+    event.preventDefault();
+    const allowed = canPlace(draggedCard, target);
+    event.dataTransfer.dropEffect = allowed ? 'move' : 'none';
+    if (allowed) {
+      highlighted = target;
+      highlighted.classList.add('rfs-editor-drop-hover');
+    }
+  });
+
+  editor.addEventListener('drop', event => {
+    clearHighlight();
+    if (draggedSection) {
+      const position = sectionInsertion(event);
+      if (!position) return;
+      event.preventDefault();
+      if (position.before === draggedSection || position.before === draggedSection.nextElementSibling ||
+          (!position.before && !draggedSection.nextElementSibling)) return;
+
+      sectionList.insertBefore(draggedSection, position.before || null);
+      markDirty();
+      return;
+    }
+    if (!draggedCard) return;
+
+    event.preventDefault();
+    const target = event.target.closest('[data-rfs-cell], [data-rfs-wide], [data-rfs-pool]');
+    if (target && !moveField(draggedCard, target)) status.textContent = labels.invalid_destination;
+  });
+
+  editor.addEventListener('dragend', () => {
+    clearHighlight();
+    draggedCard = null;
+    draggedSection = null;
+  });
+
+  search.addEventListener('input', updatePool);
+  search.addEventListener('keydown', event => {
+    if (event.key === 'Escape') clearSearch.click();
+  });
+  clearSearch.addEventListener('click', () => {
+    search.value = '';
+    updatePool();
+    search.focus();
+  });
+
+  sectionList.addEventListener('input', event => {
+    if (event.target.matches('.rfs-editor-title-input')) markDirty();
+  });
+
+  document.getElementById('rfs-editor-cancel').addEventListener('click', event => {
+    allowNavigation = true;
+    window.location.assign(event.currentTarget.dataset.cancelUrl);
+  });
+
+  window.addEventListener('beforeunload', event => {
+    if (allowNavigation || !isDirty()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+
+  form.addEventListener('submit', event => {
+    const layout = sections().map(section => ({
+      title: titleInput(section).value.trim(),
+      columns: columnCount(section),
+      rows: rows(section).map(row => cells(row).map(cellId)).filter(row => row.some(Boolean))
+    }));
+    const untitled = layout.findIndex(section => !section.title);
+    const empty = layout.findIndex(section => !section.rows.length);
+    if (untitled !== -1 || empty !== -1) {
+      event.preventDefault();
+      status.textContent = untitled !== -1
+        ? translate('section_title_required', {number: untitled + 1})
+        : translate('section_field_required', {title: layout[empty].title});
+      titleInput(sections()[untitled !== -1 ? untitled : empty]).focus();
+      return;
+    }
+
+    // Keep decimal IDs as strings until Ruby converts them to avoid losing precision.
+    sectionsInput.value = JSON.stringify(layout);
+    allowNavigation = true;
+  });
+
+  sections().forEach(updateSection);
+  updatePool();
+})();
