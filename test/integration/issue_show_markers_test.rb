@@ -86,6 +86,41 @@ class RedmineFormSectionsIssueShowMarkersTest < Redmine::IntegrationTest
                      JSON.parse(markers.first['data-sections'])
       end
       assert_select ".attribute.cf_#{wide_right.id}", count: 0
+
+      wide_left.update!(full_width_layout: '0')
+      get issue_path(@issue)
+
+      assert_response :success
+      assert_select '#rfs-issue-show-details', count: 1 do |markers|
+        assert_equal [{ 'title' => 'Legacy', 'columns' => 2,
+                        'rows' => [[wide_left.id, right.id], [left.id, unknown], [wide_right.id, nil]] }],
+                     JSON.parse(markers.first['data-sections'])
+      end
+      assert_select ".issue.details > .attributes .attribute.cf_#{wide_left.id}", count: 1
+    end
+  end
+
+  def test_show_uses_current_native_width_without_saving_explicit_rows
+    ordinary = add_custom_field('Ordinary transition', '0')
+    wide = add_custom_field('Wide transition', '1')
+    layout = [{ 'title' => 'Native width transitions', 'columns' => 2,
+                'rows' => [[nil, ordinary.id], [wide.id, nil]] }]
+
+    with_layout(layout) do
+      get issue_path(@issue)
+      assert_response :success
+      assert_select "div.issue.details > .attributes .attribute.cf_#{ordinary.id}", count: 1
+      assert_select "div.issue.details > .attribute.cf_#{wide.id}", count: 1
+
+      ordinary.update!(full_width_layout: '1')
+      wide.update!(full_width_layout: '0')
+      get issue_path(@issue)
+      assert_response :success
+      assert_select "div.issue.details > .attributes .attribute.cf_#{wide.id}", count: 1
+      assert_select "div.issue.details > .attribute.cf_#{ordinary.id}", count: 1
+      assert_select '#rfs-issue-show-details', count: 1 do |markers|
+        assert_equal layout, JSON.parse(markers.first['data-sections'])
+      end
     end
   end
 

@@ -5,6 +5,20 @@ require 'yaml'
 module RedmineFormSections
   class LayoutEditor
 
+    def self.dedicate_full_width_rows(sections, full_width_ids)
+      sections.map do |section|
+        rows = section.fetch('rows').flat_map do |row|
+          wide_ids = row.select { |id| full_width_ids.include?(id) }
+          next [row] if wide_ids.empty?
+
+          ordinary = row.map { |id| full_width_ids.include?(id) ? nil : id }
+          wide_rows = wide_ids.map { |id| Array.new(section.fetch('columns')).tap { |cells| cells[0] = id } }
+          ordinary.any? ? [ordinary] + wide_rows : wide_rows
+        end
+        section.merge('rows' => rows)
+      end
+    end
+
     def self.build_yaml(yaml_text:, tracker_id:, sections:)
 
       # Lire et valider la configuration existante.

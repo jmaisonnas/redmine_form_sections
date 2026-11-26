@@ -61,6 +61,18 @@ function testSectionLayout(planSections) {
       expected: [['Configured', 2, [[null, 1], [null, 3], [4, 5]], [2]]]
     },
     {
+      name: 'native width changes work with the existing dedicated and mixed rows',
+      sections: [{ title: 'Transitions', columns: 2, rows: [[1, 2], [3, null], [4, 5]] }],
+      fields: [{ id: 1 }, { id: 2, fullWidth: true }, { id: 3 }, { id: 4 }, { id: 5, fullWidth: true }],
+      expected: [['Transitions', 2, [[1, null], [3, null], [4, null]], [2, 5]]]
+    },
+    {
+      name: 'a formerly wide field keeps its right cell in an unnormalized row',
+      sections: [{ title: 'Mixed', columns: 2, rows: [[1, 2], [3, null]] }],
+      fields: [{ id: 1 }, { id: 2 }, { id: 3, fullWidth: true }],
+      expected: [['Mixed', 2, [[1, 2]], [3]]]
+    },
+    {
       name: 'no available fields means no empty section is created',
       sections: [{ title: 'Missing', columns: 1, rows: [[1]] }],
       fields: [],

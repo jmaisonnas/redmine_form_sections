@@ -55,7 +55,9 @@ class RedmineFormSectionsEditorController < ApplicationController
     @full_width_field_ids = @fields_by_id.values
       .select(&:full_width_layout?)
       .map(&:id)
-    @sections = RedmineFormSections::LayoutProvider.normalize_sections(sections, @full_width_field_ids)
+    row_sections = RedmineFormSections::LayoutProvider.normalize_sections(sections, @full_width_field_ids)
+    @sections = RedmineFormSections::LayoutEditor.dedicate_full_width_rows(row_sections, @full_width_field_ids)
+    @dedicated_full_width_rows = @sections != row_sections
   end
 
   def update

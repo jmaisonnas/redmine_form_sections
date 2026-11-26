@@ -40,6 +40,35 @@ class RedmineFormSectionsIssueFormLayoutTest < Redmine::IntegrationTest
     end
   end
 
+  def test_new_and_edit_forms_use_current_native_width_without_saving_rows
+    rows = [{ 'title' => 'Native width transitions', 'columns' => 2,
+              'rows' => [[nil, @ordinary.id], [@wide.id, nil]] }]
+    forms = [
+      [new_project_issue_path(@project), { issue: { tracker_id: @issue.tracker_id } }],
+      [edit_issue_path(@issue), {}]
+    ]
+
+    with_layout(@issue.tracker_id => rows) do
+      forms.each do |path, params|
+        get path, params: params
+        assert_native_form(rows)
+      end
+
+      @ordinary.update!(full_width_layout: '1')
+      @wide.update!(full_width_layout: '0')
+
+      forms.each do |path, params|
+        get path, params: params
+        assert_response :success
+        assert_select '#rfs-sections', count: 1 do |markers|
+          assert_equal rows, JSON.parse(markers.first['data-sections'])
+        end
+        assert_select "#attributes > p #issue_custom_field_values_#{@ordinary.id}", count: 1
+        assert_select "#attributes .splitcontent p #issue_custom_field_values_#{@wide.id}", count: 1
+      end
+    end
+  end
+
   def test_tracker_change_refreshes_the_layout_in_both_forms
     other_tracker = @project.trackers.where.not(id: @issue.tracker_id).first!
     other_sections = [{ 'title' => 'Layout for the new tracker', 'left' => [@ordinary.id] }]

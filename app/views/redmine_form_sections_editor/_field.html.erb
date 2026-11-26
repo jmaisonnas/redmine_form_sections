@@ -69,6 +69,13 @@
     <span class="rfs-editor-field-width">
       ↔ <%= l(:label_rfs_editor_full_width) %>
     </span>
+    <%# Les commandes sont déplacées avec la carte et ne sont visibles que dans le bloc. %>
+    <span class="rfs-editor-wide-actions"<%= ' hidden' unless local_assigns[:wide_order] %>>
+      <button type="button" data-rfs-action="wide-up"
+              aria-label="<%= l(:label_rfs_editor_wide_up, name: field.name) %>"><%= l(:label_rfs_editor_row_up) %></button>
+      <button type="button" data-rfs-action="wide-down"
+              aria-label="<%= l(:label_rfs_editor_wide_down, name: field.name) %>"><%= l(:label_rfs_editor_row_down) %></button>
+    </span>
   <% end %>
 
   <% if missing %>

@@ -472,6 +472,17 @@
     border-radius: 4px;
   }
 
+  [data-rfs-section].rfs-editor-section-invalid {
+    border-color: #b42318;
+  }
+
+  .rfs-editor-section-errors p:not([hidden]) {
+    margin-block: 8px;
+    padding: 6px 8px;
+    border-inline-start: 3px solid #b42318;
+    font-weight: bold;
+  }
+
   .rfs-editor-row-cells {
     display: grid;
     grid-auto-columns: minmax(0, 1fr);
@@ -484,11 +495,29 @@
   }
 
   .rfs-editor-cell-free:not([hidden]),
-  .rfs-editor-cell-reserved:not([hidden]) {
+  [data-rfs-append]:not([hidden]) {
     display: block;
     padding: 8px;
     border: 1px dashed var(--rfs-editor-border);
     color: var(--rm-muted, #666);
+  }
+
+  .rfs-editor-append-row:not([hidden]) {
+    margin-block: 8px;
+  }
+
+  @media (max-width: 550px) {
+    .rfs-editor-append-row .rfs-editor-row-cells {
+      grid-auto-flow: row;
+    }
+  }
+
+  .rfs-editor-wide-before {
+    box-shadow: 0 -3px 0 var(--rfs-editor-border);
+  }
+
+  .rfs-editor-wide-after {
+    box-shadow: 0 3px 0 var(--rfs-editor-border);
   }
 
   .rfs-editor-row-actions {
@@ -556,7 +585,8 @@
           rfs_editor_save_path(tracker_id: @tracker.id),
           method: :patch,
           id: 'rfs-editor-titles-form',
-          class: 'multiple-submit'
+          class: 'multiple-submit',
+          novalidate: true
         ) do %>
 
       <%= hidden_field_tag :sections_json,
@@ -585,7 +615,7 @@
 
         </div>
 
-        <span id="rfs-editor-save-controls" style="display: none;">
+        <span id="rfs-editor-save-controls" style="display: <%= @dedicated_full_width_rows ? 'inline' : 'none' %>;">
 
           <span class="rfs-editor-unsaved">
             ● <%= l(:label_rfs_editor_unsaved) %>
@@ -610,6 +640,9 @@
 
       <% if @legacy_layout %>
         <p><%= l(:text_rfs_editor_save_as_rows) %></p>
+      <% end %>
+      <% if @dedicated_full_width_rows %>
+        <p data-rfs-normalization-notice><%= l(:text_rfs_editor_dedicated_full_width_rows) %></p>
       <% end %>
 
       <p id="rfs-editor-no-layout"<%= ' hidden' unless @sections.empty? %>>

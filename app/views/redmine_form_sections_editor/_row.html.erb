@@ -1,7 +1,8 @@
-<div class="rfs-editor-row">
+<% wide_row = @full_width_field_ids.include?(row.first) %>
+<div class="rfs-editor-row"<%= ' data-rfs-wide-row hidden' if wide_row %>>
   <div class="rfs-editor-row-cells">
     <% row.each_with_index do |id, index| %>
-      <% wide = @full_width_field_ids.include?(id) %>
+      <% wide = wide_row && index.zero? %>
       <div class="rfs-editor-cell"
            data-rfs-cell
            data-rfs-column="<%= index.zero? ? 'left' : 'right' %>"
@@ -10,7 +11,6 @@
           <%= render partial: 'field', locals: { id: id, full_width: false } %>
         <% end %>
         <span class="rfs-editor-cell-free"<%= ' hidden' if id %>><%= l(:label_rfs_editor_free_cell) %></span>
-        <span class="rfs-editor-cell-reserved"<%= ' hidden' unless wide %>><%= l(:label_rfs_editor_full_width) %></span>
       </div>
     <% end %>
   </div>

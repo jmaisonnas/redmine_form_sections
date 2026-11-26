@@ -93,6 +93,7 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
     legacy = { 'title' => 'Historical', 'left' => [ordinary.id], 'right' => [] }
     explicit = { 'title' => 'Explicit rows', 'columns' => 2,
                  'rows' => [[unknown, wide.id], [nil, nil]] }
+    dedicated = explicit.merge('rows' => [[unknown, nil], [wide.id, nil], [nil, nil]])
     other = [{ 'title' => 'Another tracker', 'left' => [ordinary.id] }]
     original_yaml = { 'trackers' => { tracker.id => [legacy, explicit], other_tracker.id => other } }.to_yaml
 
@@ -102,25 +103,77 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
       assert_equal original_yaml, Setting.plugin_redmine_form_sections.fetch('layouts_yaml')
       assert_select '#rfs-editor-section-list [data-rfs-section]', count: 2
       assert_select '#rfs-editor-section-list [data-rfs-wide] [data-field-id=?]', wide.id.to_s
-      assert_select '#rfs-editor-section-list [data-rfs-column="right"][data-rfs-wide-id=?]', wide.id.to_s
+      assert_select '#rfs-editor-section-list [data-rfs-wide-row][hidden] [data-rfs-column="left"][data-rfs-wide-id=?]', wide.id.to_s
+      assert_select '[data-rfs-normalization-notice]', count: 1
+      assert_select '#rfs-editor-save-controls[style*="inline"]', count: 1
       assert_select '#rfs-editor-section-list .rfs-editor-field-warning[data-field-id=?]', unknown.to_s
       assert_select '#rfs-editor-sections-json', count: 1 do |inputs|
         assert_equal [
           { 'title' => 'Historical', 'columns' => 2, 'rows' => [[ordinary.id, nil]] },
-          explicit
+          dedicated
         ], JSON.parse(inputs.first['value'])
       end
 
-      edited = [{ title: 'Explicit rows', columns: 2, rows: [[unknown.to_s, wide.id.to_s], [nil, nil]] },
+      edited = [{ title: 'Explicit rows', columns: 2, rows: [[unknown.to_s, nil], [wide.id.to_s, nil], [nil, nil]] },
                 { title: 'Historical', columns: 2, rows: [[nil, ordinary.id.to_s]] }]
       patch EDITOR_PATH, params: update_params(tracker, original_yaml).merge(sections_json: edited.to_json)
       assert_redirected_to rfs_editor_path(tracker_id: tracker.id)
       saved = YAML.safe_load(Setting.plugin_redmine_form_sections.fetch('layouts_yaml')).fetch('trackers')
       assert_equal [
-        explicit.merge('rows' => [[unknown, wide.id]]),
+        dedicated.merge('rows' => [[unknown, nil], [wide.id, nil]]),
         { 'title' => 'Historical', 'columns' => 2, 'rows' => [[nil, ordinary.id]] }
       ], saved.fetch(tracker.id)
       assert_equal other, saved.fetch(other_tracker.id)
+
+      get EDITOR_PATH, params: { tracker_id: tracker.id }
+      assert_response :success
+      assert_select '[data-rfs-normalization-notice]', count: 0
+    end
+  end
+
+  def test_editor_reflects_both_native_width_changes_without_saving
+    log_user('admin', 'admin')
+    tracker = Tracker.first!
+    pair, changing, dedicated = [false, false, true].each_with_index.map do |wide, index|
+      IssueCustomField.create!(name: "Width transition #{index}", field_format: 'text',
+                               trackers: [tracker], full_width_layout: wide ? '1' : '0')
+    end
+    unknown = 999_999
+    layout = [{ 'title' => 'Transitions', 'columns' => 2,
+                'rows' => [[pair.id, changing.id], [dedicated.id, nil], [nil, unknown]] }]
+    original_yaml = { 'trackers' => { tracker.id => layout } }.to_yaml
+
+    with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => original_yaml }) do
+      get EDITOR_PATH, params: { tracker_id: tracker.id }
+      assert_response :success
+      assert_select '[data-rfs-normalization-notice]', count: 0
+      assert_select '[data-rfs-column="right"] [data-field-id=?]', changing.id.to_s
+      assert_select '[data-rfs-wide] [data-field-id=?]', dedicated.id.to_s
+
+      changing.update!(full_width_layout: '1')
+      dedicated.update!(full_width_layout: '0')
+      get EDITOR_PATH, params: { tracker_id: tracker.id }
+      assert_response :success
+      assert_select '[data-rfs-normalization-notice]', count: 1
+      assert_select '[data-rfs-wide] [data-field-id=?]', changing.id.to_s
+      assert_select '[data-rfs-wide] [data-field-id=?]', dedicated.id.to_s, count: 0
+      assert_select '[data-rfs-column="left"] [data-field-id=?]', dedicated.id.to_s
+      assert_select '#rfs-editor-sections-json', count: 1 do |inputs|
+        assert_equal [
+          layout.first.merge('rows' => [[pair.id, nil], [changing.id, nil], [dedicated.id, nil], [nil, unknown]])
+        ], JSON.parse(inputs.first['value'])
+      end
+      assert_equal original_yaml, Setting.plugin_redmine_form_sections.fetch('layouts_yaml')
+
+      changing.update!(full_width_layout: '0')
+      get EDITOR_PATH, params: { tracker_id: tracker.id }
+      assert_response :success
+      assert_select '[data-rfs-normalization-notice]', count: 0
+      assert_select '[data-rfs-column="right"] [data-field-id=?]', changing.id.to_s
+      assert_select '#rfs-editor-sections-json', count: 1 do |inputs|
+        assert_equal layout, JSON.parse(inputs.first['value'])
+      end
+      assert_equal original_yaml, Setting.plugin_redmine_form_sections.fetch('layouts_yaml')
     end
   end
 
