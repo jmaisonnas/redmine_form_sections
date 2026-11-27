@@ -116,7 +116,8 @@
     append.querySelector('[data-rfs-append-left]').hidden = !twoColumns;
 
     const visibleRows = ordinaryRows(section);
-    section.querySelector('[data-rfs-no-ordinary-rows]').hidden = visibleRows.length > 0;
+    append.classList.toggle('rfs-editor-append-empty', visibleRows.length === 0);
+    updateAppendVisibility(append);
     visibleRows.forEach((row, index) => {
       row.querySelector('[data-rfs-action="row-up"]').disabled = index === 0;
       row.querySelector('[data-rfs-action="row-down"]').disabled = index === visibleRows.length - 1;
@@ -452,8 +453,14 @@
     return {target, before: event.clientY < bounds.top + bounds.height / 2};
   }
 
+  function updateAppendVisibility(append) {
+    append.hidden = !append.classList.contains('rfs-editor-append-empty') &&
+      !editor.classList.contains('rfs-editor-append-active');
+  }
+
   function showAppendTargets(visible) {
-    for (const target of editor.querySelectorAll('.rfs-editor-append-row')) target.hidden = !visible;
+    editor.classList.toggle('rfs-editor-append-active', Boolean(visible));
+    editor.querySelectorAll('.rfs-editor-append-row').forEach(updateAppendVisibility);
   }
 
   function sectionInsertion(event) {

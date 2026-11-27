@@ -59,16 +59,23 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
                           I18n.t(:label_rfs_editor_move_named_field, name: field.name, locale: locale), count: 1
           end
           assert_select '#rfs-editor-section-list .rfs-editor-row > .rfs-editor-row-actions' do
-            assert_select 'button[data-rfs-action="row-up"][disabled][aria-label=?]',
+            assert_select 'button[data-rfs-action="row-up"][disabled][aria-label=?]:not([title])',
                           I18n.t(:label_rfs_editor_row_up, locale: locale), count: 1
-            assert_select 'button[data-rfs-action="row-down"][disabled][aria-label=?]',
+            assert_select 'button[data-rfs-action="row-down"][disabled][aria-label=?]:not([title])',
                           I18n.t(:label_rfs_editor_row_down, locale: locale), count: 1
-            assert_select 'button[data-rfs-action="delete-row"][aria-label=?]',
+            assert_select 'button[data-rfs-action="delete-row"][aria-label=?]:not([title])',
                           I18n.t(:label_rfs_editor_delete_row, locale: locale), count: 1
           end
+          assert_select '#rfs-editor-section-list button[data-rfs-action="delete-section"][aria-label=?]:not([title])',
+                        I18n.t(:label_rfs_editor_delete_section, locale: locale), count: 1
           assert_select 'button[data-rfs-action="add-row"]', count: 0
-          assert_select 'template#rfs-editor-section-template [data-rfs-no-ordinary-rows]:not([hidden])',
-                        text: I18n.t(:label_rfs_editor_empty_row_drop, locale: locale), count: 1
+          assert_select '#rfs-editor-section-list .rfs-editor-append-row[hidden]', count: 1
+          assert_select 'template#rfs-editor-section-template .rfs-editor-append-empty:not([hidden])', count: 1 do
+            assert_select '[data-rfs-append="0"] [data-rfs-append-left]:not([hidden])',
+                          text: I18n.t(:label_rfs_editor_left, locale: locale), count: 1
+            assert_select '[data-rfs-append="1"]:not([hidden])',
+                          text: I18n.t(:label_rfs_editor_right, locale: locale), count: 1
+          end
         end
         assert_select '[data-rfs-pool="true"]', count: 1
         assert_includes response.body, "editor.addEventListener('dragstart'"

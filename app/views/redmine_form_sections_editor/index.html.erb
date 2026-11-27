@@ -332,7 +332,6 @@
 
   .rfs-editor-section-heading {
     position: relative;
-    align-items: flex-start;
     margin-block-end: 5px;
     font-size: 1rem;
     font-weight: 600;
@@ -343,16 +342,23 @@
   }
 
   .rfs-editor-section-tools {
-    align-items: flex-start;
     justify-content: flex-end;
     max-width: calc(100% - 9rem);
   }
 
   .rfs-editor-section-columns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     min-width: 0;
-    margin-block: 2px;
     font-size: .85rem;
     font-weight: normal;
+  }
+
+  .rfs-editor-section-columns label {
+    display: flex;
+    align-items: center;
+    margin: 0;
   }
 
   .rfs-editor-section-columns select {
@@ -554,8 +560,7 @@
   }
 
   .rfs-editor-cell-free:not([hidden]),
-  .rfs-editor [data-rfs-append]:not([hidden]),
-  .rfs-editor-no-ordinary-rows:not([hidden]) {
+  .rfs-editor [data-rfs-append]:not([hidden]) {
     display: block;
     box-sizing: border-box;
     padding: 6px 7px;
@@ -564,17 +569,23 @@
     color: var(--rm-muted, #666);
   }
 
-  .rfs-editor-no-ordinary-rows {
-    margin: 0;
-  }
-
-  .rfs-editor-append-row:not([hidden]) + .rfs-editor-no-ordinary-rows {
-    display: none;
-  }
-
   .rfs-editor-append-row:not([hidden]) {
     margin-block: 6px;
     margin-inline-end: calc(var(--rfs-editor-row-actions-width) + 6px);
+  }
+
+  .rfs-editor-append-row.rfs-editor-append-empty {
+    margin: 0;
+  }
+
+  .rfs-editor-append-row:not(.rfs-editor-append-empty) .rfs-editor-append-empty-label,
+  .rfs-editor-append-empty .rfs-editor-append-label,
+  .rfs-editor-append-empty .rfs-editor-append-single-label {
+    display: none;
+  }
+
+  .rfs-editor-append-active [data-rfs-append]:not([hidden]) {
+    border-color: var(--rm-accent, #4b91c2);
   }
 
   @media (max-width: 550px) {
@@ -618,12 +629,12 @@
   }
 
   .rfs-editor-columns-help:not([hidden]) {
-    display: inline;
-    margin-inline-start: 6px;
+    display: block;
   }
 
   .rfs-editor-columns-help > summary {
-    display: inline-block;
+    display: flex;
+    align-items: center;
     cursor: pointer;
   }
 

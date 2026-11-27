@@ -19,7 +19,7 @@
         ['row-down', :label_rfs_editor_row_down, 'angle-down', 'icon-sorted-asc'],
         ['delete-row', :label_rfs_editor_delete_row, 'del', 'icon-del']].each do |action, label, icon, legacy_class| %>
       <button type="button" class="rfs-editor-icon-button" data-rfs-action="<%= action %>"
-              aria-label="<%= l(label) %>" title="<%= l(label) %>"<%= ' disabled' unless action == 'delete-row' %>>
+              aria-label="<%= l(label) %>"<%= ' disabled' unless action == 'delete-row' %>>
         <%= render partial: 'action_icon', locals: { name: icon, legacy_class: legacy_class } %>
       </button>
     <% end %>
