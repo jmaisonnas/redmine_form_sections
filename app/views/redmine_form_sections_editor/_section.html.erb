@@ -32,7 +32,10 @@
       <%= options_for_select([[l(:label_rfs_editor_one_column), 1], [l(:label_rfs_editor_two_columns), 2]], section['columns']) %>
     </select>
   </label>
-  <span class="rfs-editor-columns-message" hidden><%= l(:text_rfs_editor_right_occupied) %></span>
+  <details class="rfs-editor-columns-help" data-rfs-columns-help hidden>
+    <summary><%= l(:label_rfs_editor_columns_help) %></summary>
+    <p><%= l(:text_rfs_editor_right_occupied) %></p>
+  </details>
 
   <div data-rfs-rows>
     <% section['rows'].each do |row| %>

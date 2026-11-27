@@ -1,8 +1,10 @@
 (() => {
   const saveControls = document.getElementById('rfs-editor-save-controls');
+  const unsavedIndicator = saveControls?.querySelector('.rfs-editor-unsaved');
   const trackerSelect = document.getElementById('tracker_id');
   const initialTrackerId = trackerSelect?.value;
   let allowNavigation = false;
+  let dirty = false;
 
   <% labels = %w[
        label_rfs_editor_section_number label_rfs_editor_row_position label_rfs_editor_new_row_position
@@ -16,11 +18,14 @@
      end %>
   const labels = <%= raw json_escape(labels.to_json) %>;
   const translate = (key, values) => labels[key].replace(/%\{(\w+)\}/g, (match, name) => values?.[name] ?? match);
-  const isDirty = () => saveControls && saveControls.style.display !== 'none';
-  const markDirty = () => { saveControls.style.display = 'inline'; };
+  function markDirty() {
+    dirty = true;
+    saveControls.hidden = false;
+    unsavedIndicator.hidden = false;
+  }
 
   trackerSelect?.addEventListener('change', () => {
-    if (isDirty() && !window.confirm(labels.confirm_tracker_change)) {
+    if (dirty && !window.confirm(labels.confirm_tracker_change)) {
       trackerSelect.value = initialTrackerId;
       return;
     }
@@ -95,8 +100,14 @@
       const right = cells(row)[1];
       return right && cellId(right);
     });
-    section.querySelector('[data-rfs-columns] option[value="1"]').disabled = rightOccupied;
-    section.querySelector('.rfs-editor-columns-message').hidden = !rightOccupied;
+    const columns = section.querySelector('[data-rfs-columns]');
+    const columnsHelp = section.querySelector('[data-rfs-columns-help]');
+    columns.querySelector('option[value="1"]').disabled = rightOccupied;
+    if (!rightOccupied) {
+      if (columnsHelp.contains(document.activeElement)) columns.focus();
+      columnsHelp.open = false;
+    }
+    columnsHelp.hidden = !rightOccupied;
 
     const append = section.querySelector('.rfs-editor-append-row');
     const twoColumns = columnCount(section) === 2;
@@ -555,7 +566,7 @@
   });
 
   window.addEventListener('beforeunload', event => {
-    if (allowNavigation || !isDirty()) return;
+    if (allowNavigation || !dirty) return;
     event.preventDefault();
     event.returnValue = '';
   });

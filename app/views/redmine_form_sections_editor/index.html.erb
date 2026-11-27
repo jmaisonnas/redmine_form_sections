@@ -374,7 +374,7 @@
   }
 
   /* Indication de modifications non enregistrées */
-  .rfs-editor-unsaved {
+  .rfs-editor-unsaved:not([hidden]) {
     display: inline-block;
 
     margin-right: 10px;
@@ -386,6 +386,11 @@
     );
     font-size: 12px;
     font-weight: 600;
+  }
+
+  .rfs-editor-save-notice {
+    flex-basis: 100%;
+    margin: 0;
   }
 
   /* Présentation commune des boutons de validation */
@@ -528,9 +533,14 @@
     margin-block-start: 4px;
   }
 
-  .rfs-editor-columns-message {
+  .rfs-editor-columns-help:not([hidden]) {
+    display: inline-block;
     margin-inline-start: 6px;
+  }
+
+  .rfs-editor-columns-help p {
     color: var(--rm-muted, #666);
+    margin-block: 4px 0;
   }
 
   #rfs-editor-status:empty {
@@ -615,9 +625,9 @@
 
         </div>
 
-        <span id="rfs-editor-save-controls" style="display: <%= @dedicated_full_width_rows ? 'inline' : 'none' %>;">
+        <span id="rfs-editor-save-controls"<%= ' hidden' unless @legacy_layout || @dedicated_full_width_rows %>>
 
-          <span class="rfs-editor-unsaved">
+          <span class="rfs-editor-unsaved" hidden>
             ● <%= l(:label_rfs_editor_unsaved) %>
           </span>
 
@@ -636,14 +646,18 @@
 
         </span>
 
-      </div>
+        <% if @legacy_layout || @dedicated_full_width_rows %>
+          <% notice = if @legacy_layout && @dedicated_full_width_rows
+                        :text_rfs_editor_save_as_rows_with_full_width
+                      elsif @legacy_layout
+                        :text_rfs_editor_save_as_rows
+                      else
+                        :text_rfs_editor_dedicated_full_width_rows
+                      end %>
+          <p class="rfs-editor-save-notice" data-rfs-save-notice<%= ' data-rfs-normalization-notice' if @dedicated_full_width_rows %>><%= l(notice) %></p>
+        <% end %>
 
-      <% if @legacy_layout %>
-        <p><%= l(:text_rfs_editor_save_as_rows) %></p>
-      <% end %>
-      <% if @dedicated_full_width_rows %>
-        <p data-rfs-normalization-notice><%= l(:text_rfs_editor_dedicated_full_width_rows) %></p>
-      <% end %>
+      </div>
 
       <p id="rfs-editor-no-layout"<%= ' hidden' unless @sections.empty? %>>
         <%= l(:label_rfs_editor_empty_layout) %>
