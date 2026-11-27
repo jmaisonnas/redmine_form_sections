@@ -1,41 +1,39 @@
 <fieldset class="box rfs-editor-preview" data-rfs-section>
-  <legend>
-    <button type="button" draggable="true" class="rfs-editor-section-handle"
-            aria-label="<%= l(:label_rfs_editor_move_section) %>" title="<%= l(:label_rfs_editor_move_section) %>">
-      <% if respond_to?(:sprite_icon) %>
-        <%= sprite_icon('reorder', '') %>
-      <% else %>
-        <span class="icon-only icon-sort-handle rfs-editor-legacy-icon" aria-hidden="true"></span>
-      <% end %>
-    </button>
-    <input type="text" value="<%= section['title'] %>" class="rfs-editor-title-input" size="30" required
-           placeholder="<%= l(:label_rfs_editor_section_title) %>"
-           aria-label="<%= l(:label_rfs_editor_section_title) %>">
-    <button type="button" class="rfs-editor-delete-section" data-rfs-action="delete-section"
-            aria-label="<%= l(:label_rfs_editor_delete_section) %>" title="<%= l(:label_rfs_editor_delete_section) %>">
-      <% if respond_to?(:sprite_icon) %>
-        <%= sprite_icon('del') %>
-      <% else %>
-        <span class="icon icon-del rfs-editor-legacy-icon" aria-hidden="true"></span>
-      <% end %>
-    </button>
-  </legend>
+  <legend class="rfs-editor-visually-hidden"><%= section['title'].presence || l(:label_rfs_editor_section_title) %></legend>
+  <div class="rfs-editor-section-heading">
+    <div class="rfs-editor-section-title">
+      <button type="button" draggable="true" class="rfs-editor-icon-button rfs-editor-section-handle"
+              aria-label="<%= l(:label_rfs_editor_move_section) %>" title="<%= l(:label_rfs_editor_move_section) %>">
+        <%= render partial: 'action_icon', locals: { name: 'reorder', legacy_class: 'icon-sort-handle' } %>
+      </button>
+      <input type="text" value="<%= section['title'] %>" class="rfs-editor-title-input" size="30" required
+             placeholder="<%= l(:label_rfs_editor_section_title) %>"
+             aria-label="<%= l(:label_rfs_editor_section_title) %>">
+    </div>
+    <div class="rfs-editor-section-tools">
+      <div class="rfs-editor-section-columns">
+        <label>
+          <span class="rfs-editor-visually-hidden"><%= l(:label_rfs_editor_columns) %></span>
+          <select data-rfs-columns>
+            <%= options_for_select([[l(:label_rfs_editor_one_column), 1], [l(:label_rfs_editor_two_columns), 2]], section['columns']) %>
+          </select>
+        </label>
+        <details class="rfs-editor-columns-help" data-rfs-columns-help hidden>
+          <summary aria-label="<%= l(:label_rfs_editor_columns_help) %>"><span aria-hidden="true">ⓘ</span></summary>
+          <span class="rfs-editor-columns-help-text"><%= l(:text_rfs_editor_right_occupied) %></span>
+        </details>
+      </div>
+      <button type="button" class="rfs-editor-icon-button rfs-editor-delete-section" data-rfs-action="delete-section"
+              aria-label="<%= l(:label_rfs_editor_delete_section) %>" title="<%= l(:label_rfs_editor_delete_section) %>">
+        <%= render partial: 'action_icon', locals: { name: 'del', legacy_class: 'icon-del' } %>
+      </button>
+    </div>
+  </div>
 
   <div class="rfs-editor-section-errors">
     <p data-rfs-error="title" tabindex="-1" hidden></p>
     <p data-rfs-error="fields" tabindex="-1" hidden></p>
   </div>
-
-  <label>
-    <%= l(:label_rfs_editor_columns) %>
-    <select data-rfs-columns>
-      <%= options_for_select([[l(:label_rfs_editor_one_column), 1], [l(:label_rfs_editor_two_columns), 2]], section['columns']) %>
-    </select>
-  </label>
-  <details class="rfs-editor-columns-help" data-rfs-columns-help hidden>
-    <summary aria-label="<%= l(:label_rfs_editor_columns_help) %>"><span aria-hidden="true">ⓘ</span></summary>
-    <span class="rfs-editor-columns-help-text"><%= l(:text_rfs_editor_right_occupied) %></span>
-  </details>
 
   <div data-rfs-rows>
     <% section['rows'].each do |row| %>
@@ -53,8 +51,9 @@
       <div data-rfs-append="1"><%= l(:label_rfs_editor_right) %></div>
     </div>
   </div>
-  <button type="button" data-rfs-action="add-row"><%= l(:label_rfs_editor_add_row) %></button>
-
+  <p class="rfs-editor-no-ordinary-rows" data-rfs-no-ordinary-rows<%= ' hidden' if section['rows'].any? { |row| !@full_width_field_ids.include?(row.first) } %>>
+    <%= l(:label_rfs_editor_empty_row_drop) %>
+  </p>
   <div class="rfs-editor-wide" data-rfs-wide>
     <span><%= l(:label_rfs_editor_full_width) %></span>
     <% section['rows'].flatten.compact.each do |id| %>

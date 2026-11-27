@@ -1,0 +1,7 @@
+<span class="rfs-editor-action-icon" aria-hidden="true">
+  <% if respond_to?(:sprite_icon) %>
+    <%= sprite_icon(name) %>
+  <% else %>
+    <span class="icon-only <%= legacy_class %> rfs-editor-legacy-icon"></span>
+  <% end %>
+</span>

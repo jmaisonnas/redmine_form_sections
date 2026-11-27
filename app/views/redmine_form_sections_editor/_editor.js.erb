@@ -116,6 +116,7 @@
     append.querySelector('[data-rfs-append-left]').hidden = !twoColumns;
 
     const visibleRows = ordinaryRows(section);
+    section.querySelector('[data-rfs-no-ordinary-rows]').hidden = visibleRows.length > 0;
     visibleRows.forEach((row, index) => {
       row.querySelector('[data-rfs-action="row-up"]').disabled = index === 0;
       row.querySelector('[data-rfs-action="row-down"]').disabled = index === visibleRows.length - 1;
@@ -319,7 +320,7 @@
     row.remove();
     updateSection(section);
     updatePool();
-    (next?.querySelector('[data-rfs-action="delete-row"]') || section.querySelector('[data-rfs-action="add-row"]')).focus();
+    (next?.querySelector('[data-rfs-action="delete-row"]') || titleInput(section)).focus();
     markDirty();
   }
 
@@ -352,12 +353,6 @@
       case 'cancel-placement':
         dialog.close();
         return;
-      case 'add-row': {
-        const newRow = appendRow(section);
-        updateSection(section);
-        newRow.querySelector('[data-rfs-action="delete-row"]').focus();
-        break;
-      }
       case 'row-up':
       case 'row-down': {
         const up = button.dataset.rfsAction === 'row-up';
@@ -406,7 +401,7 @@
         if (cell && cardIsWide(card)) cell.closest('.rfs-editor-row').remove();
         returnToPool(card);
         updateSection(section);
-        section.querySelector('[data-rfs-action="add-row"]').focus();
+        titleInput(section).focus();
       }
     }
     markDirty();
@@ -416,7 +411,6 @@
     const section = sectionTemplate.cloneNode(true);
     section.querySelector('[data-rfs-columns]').value = newSectionColumns.value;
     sectionList.append(section);
-    appendRow(section);
     updateSection(section);
     emptyLayout.hidden = true;
     titleInput(section).focus();
@@ -569,10 +563,9 @@
 
   sectionList.addEventListener('input', event => {
     if (!event.target.matches('.rfs-editor-title-input')) return;
-    if (validationAttempted) {
-      const section = event.target.closest('[data-rfs-section]');
-      showValidationErrors(section);
-    }
+    const section = event.target.closest('[data-rfs-section]');
+    section.querySelector('legend').textContent = sectionTitle(section, sections().indexOf(section));
+    if (validationAttempted) showValidationErrors(section);
     markDirty();
   });
 

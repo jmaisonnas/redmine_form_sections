@@ -8,14 +8,14 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 5px 6px;
 
     box-sizing: border-box;
     width: 100%;
-    min-height: 42px;
+    min-height: 34px;
 
-    margin: 6px 0;
-    padding: 8px 10px;
+    margin: 0;
+    padding: 4px 7px;
 
     border: 1px solid var(--rfs-editor-border);
     border-radius: 5px;
@@ -27,8 +27,8 @@
   .rfs-editor-field-type {
     flex-shrink: 0;
 
-    min-width: 42px;
-    padding: 4px 6px;
+    min-width: 34px;
+    padding: 2px 4px;
 
     background: var(--rm-accent-soft, #dcebf5);
     color: var(--rm-accent, #24577a);
@@ -61,7 +61,7 @@
 
   /* Indicateur de pleine largeur */
   .rfs-editor-field-width {
-    padding: 3px 7px;
+    padding: 2px 5px;
 
     border: 1px solid var(--rm-border-2, #a4bacb);
     border-radius: 4px;
@@ -71,6 +71,10 @@
 
     font-size: 11px;
     white-space: nowrap;
+  }
+
+  .rfs-editor-wide .rfs-editor-field-width {
+    display: none;
   }
 
   /* Champs problématiques */
@@ -89,7 +93,7 @@
   }
 
   .rfs-editor-field-error {
-    padding: 3px 7px;
+    padding: 2px 5px;
 
     border-radius: 4px;
 
@@ -135,6 +139,8 @@
   /* Zone des sections configurées */
   .rfs-editor-main {
     min-width: 0;
+    container: rfs-editor-main / inline-size;
+    --rfs-editor-row-actions-width: 76px;
   }
 
   /* Panneau des champs non classés */
@@ -196,6 +202,10 @@
     display: none;
   }
 
+  .rfs-editor-unclassified > .rfs-editor-field + .rfs-editor-field {
+    margin-block-start: 5px;
+  }
+
   /* Adaptation aux écrans plus étroits */
   @media (max-width: 900px) {
     .rfs-editor {
@@ -220,33 +230,34 @@
     border-radius: 4px;
   }
 
-  /* Suppression d une section */
-  .rfs-editor-delete-section {
-    margin-left: 12px;
-    padding: 3px 7px;
-
-    font-size: 16px;
-    line-height: 1;
+  .rfs-editor .rfs-editor-icon-button {
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--rm-muted, #667b8b);
     cursor: pointer;
   }
 
-  .rfs-editor-delete-section .icon-svg {
-    width: 18px;
-    height: 18px;
-    vertical-align: middle;
+  .rfs-editor .rfs-editor-icon-button:not(:disabled):hover {
+    border-color: var(--rfs-editor-border);
+    background: var(--rfs-editor-panel-bg);
+    color: inherit;
   }
 
-  /* Poignée de déplacement des sections */
-  .rfs-editor-section-handle {
-    margin-right: 8px;
-    padding: 2px 5px;
+  .rfs-editor .rfs-editor-icon-button:disabled {
+    opacity: .4;
+    cursor: default;
+  }
 
-    border: none;
-    background: transparent;
-
-    color: var(--rm-muted, #667b8b);
-    line-height: 1;
-
+  .rfs-editor .rfs-editor-section-handle {
     cursor: grab;
     user-select: none;
   }
@@ -255,10 +266,16 @@
     cursor: grabbing;
   }
 
-  .rfs-editor-section-handle .icon-svg {
+  .rfs-editor-action-icon {
+    display: grid;
+    place-items: center;
+  }
+
+  .rfs-editor-action-icon .icon-svg,
+  .rfs-editor-position-icon {
     display: block;
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
   }
 
   /* Indicateur de position d insertion d une section */
@@ -304,31 +321,55 @@
     outline: 2px solid var(--rm-accent-soft, #dcebf5);
   }
 
-  /* Alignement des commandes et du titre de section */
-  .rfs-editor-main fieldset[data-rfs-section] > legend {
-    display: inline-flex;
+  .rfs-editor-section-heading,
+  .rfs-editor-section-title,
+  .rfs-editor-section-tools {
+    display: flex;
     align-items: center;
-    gap: 8px;
+    min-width: 0;
+    gap: 6px;
+  }
 
-    max-width: 100%;
-
+  .rfs-editor-section-heading {
+    position: relative;
+    align-items: flex-start;
+    margin-block-end: 5px;
     font-size: 1rem;
     font-weight: 600;
   }
 
-  /* Centrage des icônes dans leurs boutons */
-  .rfs-editor-main .rfs-editor-section-handle,
-  .rfs-editor-main .rfs-editor-delete-section {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  .rfs-editor-section-title {
+    flex: 1 1 11rem;
+  }
 
-    flex: 0 0 auto;
-    margin: 0;
+  .rfs-editor-section-tools {
+    align-items: flex-start;
+    justify-content: flex-end;
+    max-width: calc(100% - 9rem);
+  }
+
+  .rfs-editor-section-columns {
+    min-width: 0;
+    margin-block: 2px;
+    font-size: .85rem;
+    font-weight: normal;
+  }
+
+  .rfs-editor-section-columns select {
+    max-width: 100%;
+  }
+
+  .rfs-editor-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* Compatibilité avec les icônes des anciennes versions de Redmine */
-  .rfs-editor-main .rfs-editor-legacy-icon {
+  .rfs-editor .rfs-editor-legacy-icon {
     display: inline-block;
 
     box-sizing: border-box;
@@ -344,6 +385,7 @@
 
   .rfs-editor-main .rfs-editor-title-input {
     min-width: 0;
+    width: 100%;
   }
 
   /* Barre d actions de l éditeur */
@@ -435,20 +477,8 @@
     background: var(--rm-accent-hover, #31668f);
   }
 
-  /* Le fieldset sert de référence au positionnement de la corbeille */
   .rfs-editor-main fieldset[data-rfs-section] {
-    position: relative;
-  }
-
-  /* Positionner la suppression à droite de la section */
-  .rfs-editor-main fieldset[data-rfs-section] > legend .rfs-editor-delete-section {
-    position: absolute;
-
-    top: 0;
-    right: 12px;
-
-    margin: 0;
-    z-index: 1;
+    min-inline-size: 0;
   }
 
   /* Avertissement lorsque le YAML enregistré est invalide */
@@ -469,12 +499,34 @@
   }
 
 
-  .rfs-editor-row,
+  .rfs-editor [data-rfs-rows] {
+    display: grid;
+    gap: 5px;
+  }
+
+  .rfs-editor-row:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--rfs-editor-row-actions-width);
+    align-items: center;
+    gap: 4px 6px;
+  }
+
   .rfs-editor-wide {
-    margin-block: 8px;
-    padding: 6px;
-    border: 1px solid var(--rfs-editor-border);
-    border-radius: 4px;
+    display: grid;
+    gap: 5px;
+    margin-block-start: 8px;
+    padding-block: 6px 3px;
+    border-block-start: 1px solid var(--rfs-editor-border);
+  }
+
+  .rfs-editor-wide > span {
+    color: var(--rm-muted, #667b8b);
+    font-size: .85em;
+  }
+
+  .rfs-editor-wide-actions:not([hidden]) {
+    display: inline-flex;
+    gap: 2px;
   }
 
   [data-rfs-section].rfs-editor-section-invalid {
@@ -496,19 +548,33 @@
   }
 
   .rfs-editor-cell {
-    min-height: 42px;
+    display: grid;
+    min-width: 0;
+    min-height: 34px;
   }
 
   .rfs-editor-cell-free:not([hidden]),
-  [data-rfs-append]:not([hidden]) {
+  .rfs-editor [data-rfs-append]:not([hidden]),
+  .rfs-editor-no-ordinary-rows:not([hidden]) {
     display: block;
-    padding: 8px;
+    box-sizing: border-box;
+    padding: 6px 7px;
     border: 1px dashed var(--rfs-editor-border);
+    border-radius: 4px;
     color: var(--rm-muted, #666);
   }
 
+  .rfs-editor-no-ordinary-rows {
+    margin: 0;
+  }
+
+  .rfs-editor-append-row:not([hidden]) + .rfs-editor-no-ordinary-rows {
+    display: none;
+  }
+
   .rfs-editor-append-row:not([hidden]) {
-    margin-block: 8px;
+    margin-block: 6px;
+    margin-inline-end: calc(var(--rfs-editor-row-actions-width) + 6px);
   }
 
   @media (max-width: 550px) {
@@ -527,10 +593,28 @@
 
   .rfs-editor-row-actions {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+    gap: 2px;
     justify-content: flex-end;
-    margin-block-start: 4px;
+  }
+
+  @container rfs-editor-main (max-width: 29rem) {
+    .rfs-editor-section-heading {
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .rfs-editor-section-tools {
+      flex-basis: 100%;
+      max-width: 100%;
+    }
+
+    .rfs-editor-row:not([hidden]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rfs-editor-append-row:not([hidden]) {
+      margin-inline-end: 0;
+    }
   }
 
   .rfs-editor-columns-help:not([hidden]) {
@@ -552,8 +636,18 @@
   }
 
   .rfs-editor-columns-help-text {
-    color: var(--rm-muted, #666);
-    margin-inline-start: 4px;
+    position: absolute;
+    z-index: 2;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(100%, 26rem);
+    padding: 5px 8px;
+    border: 1px solid var(--rfs-editor-border);
+    border-radius: 4px;
+    background: var(--rfs-editor-card-bg);
+    color: inherit;
   }
 
   #rfs-editor-status:empty {

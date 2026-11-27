@@ -44,7 +44,9 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
         assert_select 'label[for="tracker_id"]',
                       text: I18n.t(:label_rfs_editor_tracker_configuration, locale: locale)
         help_label = I18n.t(:label_rfs_editor_columns_help, locale: locale)
-        assert_select '#rfs-editor-section-list details[data-rfs-columns-help][hidden]', count: 1 do
+        assert_select '#rfs-editor-section-list fieldset[data-rfs-section] > legend', text: 'Editor test section', count: 1
+        assert_select '#rfs-editor-section-list .rfs-editor-section-heading .rfs-editor-section-columns select[data-rfs-columns]', count: 1
+        assert_select '#rfs-editor-section-list .rfs-editor-section-heading .rfs-editor-section-columns details[data-rfs-columns-help][hidden]', count: 1 do
           assert_select 'summary[aria-label=?]:not([title]) > span[aria-hidden="true"]', help_label, text: 'ⓘ', count: 1
           assert_select 'summary + span.rfs-editor-columns-help-text',
                         text: I18n.t(:text_rfs_editor_right_occupied, locale: locale), count: 1
@@ -52,7 +54,21 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
         assert_select 'form#rfs-editor-titles-form[action=?]', rfs_editor_save_path(tracker_id: tracker.id) do
           assert_select 'input[name="_method"][value="patch"]', count: 1
           assert_select 'input.rfs-editor-save-button[value=?]', I18n.t(:button_rfs_editor_save, locale: locale)
-          assert_select '[data-rfs-column="left"] .rfs-editor-field[data-field-id=?]', field.id.to_s, count: 1
+          assert_select '[data-rfs-column="left"] .rfs-editor-field[data-field-id=?][draggable="true"]', field.id.to_s, count: 1 do
+            assert_select 'button[data-rfs-action="place-field"][aria-label=?]:not([title]) > svg[aria-hidden="true"]',
+                          I18n.t(:label_rfs_editor_move_named_field, name: field.name, locale: locale), count: 1
+          end
+          assert_select '#rfs-editor-section-list .rfs-editor-row > .rfs-editor-row-actions' do
+            assert_select 'button[data-rfs-action="row-up"][disabled][aria-label=?]',
+                          I18n.t(:label_rfs_editor_row_up, locale: locale), count: 1
+            assert_select 'button[data-rfs-action="row-down"][disabled][aria-label=?]',
+                          I18n.t(:label_rfs_editor_row_down, locale: locale), count: 1
+            assert_select 'button[data-rfs-action="delete-row"][aria-label=?]',
+                          I18n.t(:label_rfs_editor_delete_row, locale: locale), count: 1
+          end
+          assert_select 'button[data-rfs-action="add-row"]', count: 0
+          assert_select 'template#rfs-editor-section-template [data-rfs-no-ordinary-rows]:not([hidden])',
+                        text: I18n.t(:label_rfs_editor_empty_row_drop, locale: locale), count: 1
         end
         assert_select '[data-rfs-pool="true"]', count: 1
         assert_includes response.body, "editor.addEventListener('dragstart'"

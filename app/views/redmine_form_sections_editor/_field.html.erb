@@ -53,17 +53,8 @@
     <%= type_code %>
   </span>
 
-  <span class="rfs-editor-field-content">
-
-    <span class="rfs-editor-field-name">
-      <%= h(field&.name || l(:label_rfs_editor_field_missing)) %>
-    </span>
-
-    <span class="rfs-editor-field-id">
-      ID <%= id %>
-    </span>
-
-  </span>
+  <span class="rfs-editor-field-content"><span class="rfs-editor-field-name"><%= h(field&.name || l(:label_rfs_editor_field_missing)) %></span>
+    <span class="rfs-editor-field-id">ID <%= id %></span></span>
 
   <% if full_width %>
     <span class="rfs-editor-field-width">
@@ -71,10 +62,14 @@
     </span>
     <%# Les commandes sont déplacées avec la carte et ne sont visibles que dans le bloc. %>
     <span class="rfs-editor-wide-actions"<%= ' hidden' unless local_assigns[:wide_order] %>>
-      <button type="button" data-rfs-action="wide-up"
-              aria-label="<%= l(:label_rfs_editor_wide_up, name: field.name) %>"><%= l(:label_rfs_editor_row_up) %></button>
-      <button type="button" data-rfs-action="wide-down"
-              aria-label="<%= l(:label_rfs_editor_wide_down, name: field.name) %>"><%= l(:label_rfs_editor_row_down) %></button>
+      <button type="button" class="rfs-editor-icon-button" data-rfs-action="wide-up"
+              aria-label="<%= l(:label_rfs_editor_wide_up, name: field.name) %>">
+        <%= render partial: 'action_icon', locals: { name: 'angle-up', legacy_class: 'icon-sorted-desc' } %>
+      </button>
+      <button type="button" class="rfs-editor-icon-button" data-rfs-action="wide-down"
+              aria-label="<%= l(:label_rfs_editor_wide_down, name: field.name) %>">
+        <%= render partial: 'action_icon', locals: { name: 'angle-down', legacy_class: 'icon-sorted-asc' } %>
+      </button>
     </span>
   <% end %>
 
@@ -99,9 +94,12 @@
       ×
     </button>
   <% else %>
-    <button type="button" data-rfs-action="place-field"
+    <button type="button" class="rfs-editor-icon-button" data-rfs-action="place-field"
             aria-label="<%= l(:label_rfs_editor_move_named_field, name: field.name) %>">
-      <%= l(:label_rfs_editor_move_field) %>
+      <svg class="rfs-editor-position-icon" viewBox="0 0 16 16" width="16" height="16" fill="none"
+           stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M2 3.5h10M2 7h10M2 11.5h4m7-2v3H8m2-2-2 2 2 2"/>
+      </svg>
     </button>
   <% end %>
 
