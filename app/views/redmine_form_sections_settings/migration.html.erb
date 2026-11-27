@@ -1,0 +1,17 @@
+<h2><%= l(:label_rfs_migrate_layouts) %></h2>
+
+<p><%= l(:text_rfs_migration_confirmation, count: @legacy_trackers.size) %></p>
+<ul class="rfs-migration-trackers">
+  <% @legacy_trackers.each_key do |id| %>
+    <% name = @tracker_names[id] %>
+    <li><%= name ? l(:text_rfs_migration_tracker, name: name, id: id) : l(:text_rfs_migration_unknown_tracker, id: id) %></li>
+  <% end %>
+</ul>
+<p><%= l(:text_rfs_migration_yaml_warning) %></p>
+<p><%= link_to l(:label_rfs_export_yaml), rfs_export_path %></p>
+
+<%= form_tag rfs_migrate_path do %>
+  <%= hidden_field_tag :yaml_fingerprint, @yaml_fingerprint %>
+  <%= submit_tag l(:label_rfs_migrate_layouts) %>
+  <%= link_to l(:button_cancel), plugin_settings_path('redmine_form_sections') %>
+<% end %>

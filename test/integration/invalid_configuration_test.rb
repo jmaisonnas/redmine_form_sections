@@ -29,7 +29,7 @@ class RedmineFormSectionsInvalidConfigurationTest < Redmine::IntegrationTest
 
   def test_visual_editor_rejects_an_invalid_section_without_overwriting_saved_yaml
     tracker = Tracker.first!
-    yaml = { 'trackers' => { tracker.id => [{ 'title' => 'Existing', 'left' => [1] }] } }.to_yaml
+    yaml = { 'trackers' => { tracker.id => [{ 'title' => 'Existing', 'columns' => 1, 'rows' => [[1]] }] } }.to_yaml
     log_user('admin', 'admin')
 
     with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => yaml }) do

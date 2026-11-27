@@ -31,7 +31,7 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
     admin = User.find_by!(login: 'admin')
     tracker = Tracker.first!
     field = IssueCustomField.create!(name: 'Editor route field', field_format: 'string', trackers: [tracker])
-    yaml = { 'trackers' => { tracker.id => [{ 'title' => 'Editor test section', 'left' => [field.id] }] } }.to_yaml
+    yaml = { 'trackers' => { tracker.id => [{ 'title' => 'Editor test section', 'columns' => 1, 'rows' => [[field.id]] }] } }.to_yaml
 
     with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => yaml }) do
       %w[fr en].each do |locale|
@@ -43,8 +43,12 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
         assert_select "form[action='#{EDITOR_PATH}'] select#tracker_id", count: 1
         assert_select 'label[for="tracker_id"]',
                       text: I18n.t(:label_rfs_editor_tracker_configuration, locale: locale)
-        assert_select '#rfs-editor-section-list details[data-rfs-columns-help][hidden] > summary',
-                      text: I18n.t(:label_rfs_editor_columns_help, locale: locale), count: 1
+        help_label = I18n.t(:label_rfs_editor_columns_help, locale: locale)
+        assert_select '#rfs-editor-section-list details[data-rfs-columns-help][hidden]', count: 1 do
+          assert_select 'summary[aria-label=?]:not([title]) > span[aria-hidden="true"]', help_label, text: 'ⓘ', count: 1
+          assert_select 'summary + span.rfs-editor-columns-help-text',
+                        text: I18n.t(:text_rfs_editor_right_occupied, locale: locale), count: 1
+        end
         assert_select 'form#rfs-editor-titles-form[action=?]', rfs_editor_save_path(tracker_id: tracker.id) do
           assert_select 'input[name="_method"][value="patch"]', count: 1
           assert_select 'input.rfs-editor-save-button[value=?]', I18n.t(:button_rfs_editor_save, locale: locale)
@@ -61,42 +65,39 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
     end
   end
 
-  def test_legacy_tracker_offers_explicit_conversion_and_cancel_keeps_saved_layout
+  def test_editor_blocks_a_mixed_tracker_but_keeps_other_trackers_editable
     log_user('admin', 'admin')
     tracker, other_tracker = Tracker.first(2)
-    legacy = [{ 'title' => 'Historical', 'left' => [999_998], 'right' => [999_999] }]
-    other = [{ 'title' => 'Another tracker', 'left' => [999_997] }]
-    original_yaml = { 'trackers' => { tracker.id => legacy, other_tracker.id => other } }.to_yaml
+    mixed = [{ 'title' => 'Historical', 'left' => [999_998], 'right' => [999_999] },
+             { 'title' => 'Rows', 'columns' => 1, 'rows' => [[7]] }]
+    rows = [{ 'title' => 'Another tracker', 'columns' => 1, 'rows' => [[999_997]] }]
+    original_yaml = { 'trackers' => { tracker.id => mixed, other_tracker.id => rows } }.to_yaml
     tracker_path = rfs_editor_path(tracker_id: tracker.id)
-    proposed = nil
 
     with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => original_yaml }) do
-      # Opening and the GET behind Annuler both keep the recorded layout intact.
-      2.times do
-        get tracker_path
-        assert_response :success
-        assert_select '#rfs-editor-save-controls:not([hidden])', count: 1 do
-          assert_select 'input.rfs-editor-save-button', count: 1
-          assert_select 'button#rfs-editor-cancel[type="button"][data-cancel-url=?]', tracker_path, count: 1
-          assert_select '.rfs-editor-unsaved[hidden]', count: 1
-        end
-        assert_select '[data-rfs-save-notice]', text: I18n.t(:text_rfs_editor_save_as_rows), count: 1
-        assert_select '#rfs-editor-sections-json', count: 1 do |inputs|
-          proposed = JSON.parse(inputs.first['value'])
-        end
-        assert_equal original_yaml, Setting.plugin_redmine_form_sections.fetch('layouts_yaml')
-      end
-
-      patch EDITOR_PATH, params: update_params(tracker, original_yaml).merge(sections_json: proposed.to_json)
-      assert_redirected_to tracker_path
-      saved = YAML.safe_load(Setting.plugin_redmine_form_sections.fetch('layouts_yaml')).fetch('trackers')
-      assert_equal [{ 'title' => 'Historical', 'columns' => 2, 'rows' => [[999_998, 999_999]] }], saved.fetch(tracker.id)
-      assert_equal other, saved.fetch(other_tracker.id)
-
       get tracker_path
       assert_response :success
+      assert_select '#rfs-editor-titles-form', count: 0
+      assert_select '[role="alert"] a[href=?]:not([data-method]):not([data-turbo-method])', rfs_migration_path,
+                    text: I18n.t(:label_rfs_migrate_layouts), count: 1
+      assert_select 'a[href=?]', plugin_settings_path('redmine_form_sections'),
+                    text: I18n.t(:label_rfs_open_yaml_editor), count: 1
+
+      get rfs_migration_path
+      assert_response :success
+      assert_select 'form[method="post"][action=?]', rfs_migrate_path, count: 1
+      assert_equal original_yaml, Setting.plugin_redmine_form_sections.fetch('layouts_yaml')
+
+      patch EDITOR_PATH, params: update_params(tracker, original_yaml)
+      assert_redirected_to tracker_path
+      assert_equal I18n.t(:text_rfs_editor_migration_required), flash[:error]
+      assert_equal original_yaml, Setting.plugin_redmine_form_sections.fetch('layouts_yaml')
+
+      get rfs_editor_path(tracker_id: other_tracker.id)
+      assert_response :success
+      assert_select '#rfs-editor-titles-form', count: 1
       assert_select '#rfs-editor-save-controls[hidden]', count: 1
-      assert_select '[data-rfs-save-notice]', count: 0
+      assert_select 'a[href=?]', rfs_migration_path, count: 0
     end
   end
 
@@ -124,19 +125,19 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
     end
   end
 
-  def test_editor_opens_and_saves_a_mixed_tracker_without_overwriting_other_trackers
+  def test_editor_saves_full_width_normalization_without_overwriting_a_legacy_tracker
     log_user('admin', 'admin')
     tracker, other_tracker = Tracker.first(2)
     wide = IssueCustomField.create!(name: 'Wide editor field', field_format: 'text',
                                    trackers: [tracker], full_width_layout: '1')
     ordinary = IssueCustomField.create!(name: 'Other editor field', field_format: 'string', trackers: [tracker])
     unknown = 9_007_199_254_740_993
-    legacy = { 'title' => 'Historical', 'left' => [ordinary.id], 'right' => [] }
+    rows = { 'title' => 'Other section', 'columns' => 2, 'rows' => [[ordinary.id, nil]] }
     explicit = { 'title' => 'Explicit rows', 'columns' => 2,
                  'rows' => [[unknown, wide.id], [nil, nil]] }
     dedicated = explicit.merge('rows' => [[unknown, nil], [wide.id, nil], [nil, nil]])
     other = [{ 'title' => 'Another tracker', 'left' => [ordinary.id] }]
-    original_yaml = { 'trackers' => { tracker.id => [legacy, explicit], other_tracker.id => other } }.to_yaml
+    original_yaml = { 'trackers' => { tracker.id => [rows, explicit], other_tracker.id => other } }.to_yaml
 
     with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => original_yaml }) do
       get EDITOR_PATH, params: { tracker_id: tracker.id }
@@ -147,24 +148,21 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
       assert_select '#rfs-editor-section-list [data-rfs-wide-row][hidden] [data-rfs-column="left"][data-rfs-wide-id=?]', wide.id.to_s
       assert_select '[data-rfs-save-notice]', count: 1
       assert_select 'p[data-rfs-save-notice][data-rfs-normalization-notice]',
-                    text: I18n.t(:text_rfs_editor_save_as_rows_with_full_width), count: 1
+                    text: I18n.t(:text_rfs_editor_dedicated_full_width_rows), count: 1
       assert_select '#rfs-editor-save-controls:not([hidden]) .rfs-editor-unsaved[hidden]', count: 1
       assert_select '#rfs-editor-section-list .rfs-editor-field-warning[data-field-id=?]', unknown.to_s
       assert_select '#rfs-editor-sections-json', count: 1 do |inputs|
-        assert_equal [
-          { 'title' => 'Historical', 'columns' => 2, 'rows' => [[ordinary.id, nil]] },
-          dedicated
-        ], JSON.parse(inputs.first['value'])
+        assert_equal [rows, dedicated], JSON.parse(inputs.first['value'])
       end
 
       edited = [{ title: 'Explicit rows', columns: 2, rows: [[unknown.to_s, nil], [wide.id.to_s, nil], [nil, nil]] },
-                { title: 'Historical', columns: 2, rows: [[nil, ordinary.id.to_s]] }]
+                { title: 'Other section', columns: 2, rows: [[nil, ordinary.id.to_s]] }]
       patch EDITOR_PATH, params: update_params(tracker, original_yaml).merge(sections_json: edited.to_json)
       assert_redirected_to rfs_editor_path(tracker_id: tracker.id)
       saved = YAML.safe_load(Setting.plugin_redmine_form_sections.fetch('layouts_yaml')).fetch('trackers')
       assert_equal [
         dedicated.merge('rows' => [[unknown, nil], [wide.id, nil]]),
-        { 'title' => 'Historical', 'columns' => 2, 'rows' => [[nil, ordinary.id]] }
+        { 'title' => 'Other section', 'columns' => 2, 'rows' => [[nil, ordinary.id]] }
       ], saved.fetch(tracker.id)
       assert_equal other, saved.fetch(other_tracker.id)
 

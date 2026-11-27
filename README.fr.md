@@ -322,35 +322,19 @@ Seule la configuration enregistrée dans les paramètres du plugin est utilisée
 trackers:
   1:
     - title: "Application"
-      left: [1, 2]
-      right: [5]
+      columns: 2
+      rows:
+        - [1, 5]
+        - [2, null]
 
     - title: "Client"
-      left: [3, 4]
-      right: [6, 7]
+      columns: 1
+      rows:
+        - [3]
+        - [4]
 ```
 
-Dans cet exemple :
-
-- `trackers` contient les configurations des différents trackers.
-- `1` est l'identifiant du tracker Redmine.
-- `title` définit le titre de la section.
-- `left` contient les identifiants des champs personnalisés à afficher dans la colonne de gauche.
-- `right` contient les identifiants des champs personnalisés à afficher dans la colonne de droite.
-
-**Les nombres indiqués dans `left` et `right` correspondent aux identifiants des champs personnalisés Redmine (Custom Field IDs), et non à leur position dans le formulaire.**
-
-Plusieurs champs peuvent être placés dans une même colonne en séparant leurs identifiants par des virgules.
-
-Par exemple :
-
-```yaml
-left: [12, 15, 23]
-```
-
-Cette configuration place successivement les champs personnalisés 12, 15 et 23 dans la colonne de gauche.
-
-**L'ordre des identifiants détermine l'ordre d'affichage des champs dans la colonne.**
+`trackers` associe chaque disposition à un identifiant de tracker Redmine. Pour chaque section, `columns` vaut `1` ou `2`. Les lignes suivent l’ordre de `rows`. Chaque ligne contient autant de cellules que la section a de colonnes, de gauche à droite. Une cellule contient un identifiant de champ personnalisé Redmine ou `null` pour un emplacement libre.
 
 ### Identifier un champ personnalisé
 
@@ -366,38 +350,11 @@ Exemple :
 
 Dans cet exemple, l'identifiant du champ personnalisé est `123`.
 
-### Organisation des colonnes
+### Dispositions historiques
 
-Si `right` est déclaré, la section utilise deux colonnes, même si l'une des listes est vide.
+Les tickets continuent d’afficher les sections historiques `left` / `right`. Pour les modifier dans l’éditeur, ouvrir **Administration > Plugins > Redmine Form Sections > Configurer** et choisir **Convertir les dispositions historiques**. Exporter le YAML original depuis la page de confirmation avant de lancer la conversion. La migration convertit toutes les sections historiques enregistrées en `rows`. Elle peut modifier la présentation du YAML et supprimer les commentaires.
 
-Exemple :
-
-```yaml
-- title: "Application"
-  left: [1, 2]
-  right: []
-```
-
-La section utilise deux colonnes, mais seule celle de gauche contient des champs.
-
-Si seul `left` est déclaré, la section utilise une colonne sur toute la largeur disponible.
-
-Exemple :
-
-```yaml
-- title: "Application"
-  left: [1, 2]
-```
-
-La colonne `left` est obligatoire.
-
-Une section doit déclarer au moins un champ personnalisé.
-
-Un même champ personnalisé ne peut pas être déclaré plusieurs fois pour un même tracker.
-
-Chaque section doit posséder un titre (`title`) non vide.
-
-Seules les propriétés `title`, `left` et `right` sont autorisées dans une section. Toute propriété inconnue provoque une erreur de validation.
+Chaque section doit avoir un titre non vide et déclarer au moins un champ personnalisé. Chaque identifiant de champ ne peut apparaître qu’une fois par tracker.
 
 ### Champs personnalisés en pleine largeur
 
@@ -405,7 +362,7 @@ Le plugin respecte l'option native de Redmine permettant d'afficher un champ per
 
 Lorsqu'un champ est configuré en pleine largeur dans Redmine :
 
-- Il peut être déclaré indifféremment dans `left` ou `right` dans le YAML.
+- Il est enregistré par son identifiant dans `rows`. La migration place les champs pleine largeur des sections historiques dans des lignes dédiées.
 - Il est affiché sous les colonnes de la section correspondante, sur toute la largeur disponible.
 - S'il n'est déclaré dans aucune section, il est placé à la fin de la section automatique « Autres champs ».
 - Si une section contient uniquement des champs en pleine largeur, aucune structure de colonnes inutile n'est créée.

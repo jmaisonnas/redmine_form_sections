@@ -323,7 +323,23 @@
     markDirty();
   }
 
+  for (const type of ['pointerenter', 'pointerleave']) {
+    editor.addEventListener(type, event => {
+      if (event.pointerType === 'mouse' && event.target.matches('[data-rfs-columns-help]')) {
+        event.target.open = type === 'pointerenter' && !event.target.hidden;
+      }
+    }, true);
+  }
+
   editor.addEventListener('click', event => {
+    if (event.target.closest('[data-rfs-columns-help] > summary')) {
+      // Mouse hover controls the same disclosure that touch and keyboard open natively.
+      const mouseClick = event.detail > 0 && (event.pointerType === 'mouse' ||
+        (!event.pointerType && window.matchMedia('(hover: hover)').matches));
+      if (mouseClick) event.preventDefault();
+      return;
+    }
+
     const button = event.target.closest('button');
     if (!button) return;
     const section = button.closest('[data-rfs-section]');

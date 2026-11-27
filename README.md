@@ -322,33 +322,19 @@ The plugin uses the configuration stored in its settings. A tracker's layout is 
 trackers:
   1:
     - title: "Application"
-      left: [1, 2]
-      right: [5]
+      columns: 2
+      rows:
+        - [1, 5]
+        - [2, null]
 
     - title: "Client"
-      left: [3, 4]
-      right: [6, 7]
+      columns: 1
+      rows:
+        - [3]
+        - [4]
 ```
 
-In this example:
-
-- `trackers` holds the configuration for each tracker.
-- `1` is the Redmine tracker ID.
-- `title` defines the section title.
-- `left` lists the custom field IDs to display in the left column.
-- `right` lists the custom field IDs to display in the right column.
-
-**The numbers in `left` and `right` are Redmine custom field IDs, not field positions in the form.**
-
-Multiple fields can be placed in the same column by separating their IDs with commas. For example:
-
-```yaml
-left: [12, 15, 23]
-```
-
-This displays custom fields 12, 15, and 23, in that order, in the left column.
-
-**The order of the IDs determines the display order of fields within the column.**
+`trackers` maps each layout to a Redmine tracker ID. A section’s `columns` value is `1` or `2`. The order of `rows` controls the display order. Each row contains one cell per column, from left to right. A cell contains a Redmine custom field ID or `null` for an empty slot.
 
 ### Finding a custom field ID
 
@@ -364,36 +350,11 @@ Example:
 
 In this example, the custom field ID is `123`.
 
-### Column layout
+### Historical layouts
 
-If `right` is declared, the section uses two columns, even when one of the lists is empty.
+Issues can still display historical `left` / `right` sections. To edit them in the visual editor, open **Administration > Plugins > Redmine Form Sections > Configure** and select **Convert historical layouts**. Export the original YAML from the confirmation page before continuing. The migration converts all saved historical sections to `rows`. It may change YAML formatting and remove comments.
 
-For example:
-
-```yaml
-- title: "Application"
-  left: [1, 2]
-  right: []
-```
-
-The section uses two columns, but only the left column contains fields.
-
-When only `left` is declared, the section uses a single column across the available width:
-
-```yaml
-- title: "Application"
-  left: [1, 2]
-```
-
-The `left` property is required.
-
-A section must declare at least one custom field.
-
-The same custom field cannot be declared more than once for a tracker.
-
-Every section must have a non-empty `title`.
-
-Only `title`, `left`, and `right` are allowed in a section. Unknown properties cause a validation error.
+Each section needs a non-empty title and at least one custom field. A field ID may appear only once per tracker.
 
 ### Full-width custom fields
 
@@ -401,7 +362,7 @@ The plugin respects Redmine's native option for displaying a custom field at ful
 
 When a custom field is configured as full-width in Redmine:
 
-- It can be declared in either `left` or `right` in the YAML configuration.
+- Its ID is stored in `rows`. Migration puts full-width fields from historical sections on dedicated rows.
 - It is displayed below the section's columns, across the available width.
 - If it is not declared in any section, it appears at the end of the automatic "Other fields" section.
 - If a section contains only full-width fields, no unnecessary column structure is created.

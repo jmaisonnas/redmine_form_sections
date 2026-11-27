@@ -73,6 +73,21 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
     end
   end
 
+  def test_migration_preserves_the_layout_of_all_ticket_views_and_enables_the_editor
+    legacy = [{ 'title' => 'Historical layout', 'left' => [@field.id], 'right' => [] }]
+    original_yaml = layout_yaml(legacy)
+    expected = [{ 'title' => 'Historical layout', 'columns' => 2, 'rows' => [[@field.id, nil]] }]
+
+    with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => original_yaml }) do
+      assert_ticket_layout(expected)
+      post rfs_migrate_path, params: { yaml_fingerprint: Digest::SHA256.hexdigest(original_yaml) }
+      assert_redirected_to SETTINGS_PATH
+      assert_equal expected, YAML.safe_load(saved_yaml).fetch('trackers').fetch(@issue.tracker_id)
+      assert_ticket_layout(expected)
+      assert_visual_sections(expected)
+    end
+  end
+
   def test_invalid_saved_configuration_leaves_all_ticket_views_native
     with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => 'trackers: [' }) do
       assert_ticket_layout(nil)
@@ -86,7 +101,7 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
   end
 
   def sections(title)
-    [{ 'title' => title, 'left' => [@field.id] }]
+    [{ 'title' => title, 'columns' => 1, 'rows' => [[@field.id]] }]
   end
 
   def layout_yaml(sections)
@@ -94,7 +109,8 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
   end
 
   def save_advanced(yaml)
-    post SETTINGS_PATH, params: { settings: { layouts_yaml: yaml } }
+    post SETTINGS_PATH, params: { yaml_fingerprint: Digest::SHA256.hexdigest(saved_yaml),
+                                  settings: { layouts_yaml: yaml } }
     assert_redirected_to SETTINGS_PATH
   end
 
@@ -123,34 +139,27 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
     assert_select '.rfs-editor-invalid-yaml-warning', count: 0
     assert_select '#rfs-editor-section-list fieldset', count: sections.length
     assert_select '#rfs-editor-sections-json', count: 1 do |inputs|
-      assert_equal normalized_sections(sections), JSON.parse(inputs.first['value'])
+      assert_equal sections, JSON.parse(inputs.first['value'])
     end
   end
 
   def assert_ticket_layout(sections)
-    rows = normalized_sections(sections)
     get new_project_issue_path(@project), params: { issue: { tracker_id: @issue.tracker_id } }
-    assert_form_layout(rows)
+    assert_form_layout(sections)
 
     get edit_issue_path(@issue)
-    assert_form_layout(rows)
+    assert_form_layout(sections)
 
     get issue_path(@issue)
     assert_response :success
     assert_select ".issue.details .attribute.cf_#{@field.id}", count: 1
-    if rows
+    if sections
       assert_select '#rfs-issue-show-details', count: 1 do |markers|
-        assert_equal rows, JSON.parse(markers.first['data-sections'])
+        assert_equal sections, JSON.parse(markers.first['data-sections'])
       end
     else
       assert_select '#rfs-issue-show-details, #rfs-issue-show-description-bottom', count: 0
       assert_select '.rfs-show-filter', count: 0
-    end
-  end
-
-  def normalized_sections(sections)
-    sections&.map do |section|
-      section['rows'] ? section : { 'title' => section['title'], 'columns' => 1, 'rows' => section['left'].map { |id| [id] } }
     end
   end
 

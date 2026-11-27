@@ -33,6 +33,10 @@ module RedmineFormSections
         raise ArgumentError
       end
 
+      if LayoutProvider.legacy_sections(config['trackers'].fetch(id, [])).any?
+        raise LayoutProvider::InvalidConfiguration.new(:text_rfs_editor_migration_required)
+      end
+
       unless sections.is_a?(Array) && sections.all? { |section| section.is_a?(Hash) && section.key?('rows') }
         raise LayoutProvider::InvalidConfiguration.new(:error_rfs_editor_invalid_layout)
       end

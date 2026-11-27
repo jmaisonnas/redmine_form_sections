@@ -20,12 +20,25 @@ module RedmineFormSections
       return unless sections
 
       # Former les paires historiques indépendamment des champs visibles dans la vue.
-      legacy_ids = sections.reject { |section| section.key?('rows') }.flat_map do |section|
-        section['left'] + (section['right'] || [])
-      end
-      full_width_ids = IssueCustomField.where(id: legacy_ids).select(&:full_width_layout?).map(&:id)
+      full_width_ids = legacy_full_width_ids(legacy_sections(sections))
 
       normalize_sections(sections, full_width_ids)
+    end
+
+    def self.legacy_sections(sections)
+      sections.select { |section| section.key?('left') }
+    end
+
+    def self.legacy_trackers(config)
+      trackers = config&.fetch('trackers') || {}
+      trackers.transform_values { |sections| legacy_sections(sections) }.reject { |_, sections| sections.empty? }
+    end
+
+    def self.legacy_full_width_ids(sections)
+      ids = sections.flat_map { |section| section['left'] + (section['right'] || []) }.uniq
+      return [] if ids.empty?
+
+      IssueCustomField.where(id: ids).select(&:full_width_layout?).map(&:id)
     end
 
     def self.normalize_sections(sections, full_width_ids)

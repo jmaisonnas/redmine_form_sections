@@ -2,6 +2,14 @@ get 'redmine_form_sections/export',
     to: 'redmine_form_sections_settings#export',
     as: :rfs_export
 
+get 'redmine_form_sections/migration',
+    to: 'redmine_form_sections_settings#migration',
+    as: :rfs_migration
+
+post 'redmine_form_sections/migration',
+     to: 'redmine_form_sections_settings#migrate',
+     as: :rfs_migrate
+
 # Éditeur graphique des sections.
 get 'redmine_form_sections/editor',
     to: 'redmine_form_sections_editor#index',
