@@ -86,10 +86,12 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
                         I18n.t(:label_rfs_editor_delete_section, locale: locale), count: 1
           assert_select 'button[data-rfs-action="add-row"]', count: 0
           assert_select '#rfs-editor-section-list .rfs-editor-append-row[hidden]', count: 1
+          assert_select '#rfs-editor-section-list [data-rfs-wide][role="group"][aria-label=?]',
+                        I18n.t(:label_rfs_editor_full_width, locale: locale), count: 1
           assert_select 'template#rfs-editor-section-template .rfs-editor-append-empty:not([hidden])', count: 1 do
-            assert_select '[data-rfs-append="0"] [data-rfs-append-left]:not([hidden])',
+            assert_select '[data-rfs-append="0"] [data-rfs-append-left]:not([hidden]) .rfs-editor-append-empty-label',
                           text: I18n.t(:label_rfs_editor_left, locale: locale), count: 1
-            assert_select '[data-rfs-append="1"]:not([hidden])',
+            assert_select '[data-rfs-append="1"]:not([hidden]) .rfs-editor-append-empty-label',
                           text: I18n.t(:label_rfs_editor_right, locale: locale), count: 1
           end
         end

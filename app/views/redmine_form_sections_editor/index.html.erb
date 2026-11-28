@@ -593,7 +593,8 @@
     gap: 5px;
   }
 
-  .rfs-editor-row:not([hidden]) {
+  .rfs-editor-row:not([hidden]),
+  .rfs-editor-append-row:not(.rfs-editor-append-empty):not([hidden]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--rfs-editor-row-actions-width);
     align-items: center;
@@ -611,6 +612,10 @@
   .rfs-editor-wide > span {
     color: var(--rm-muted, #667b8b);
     font-size: .85em;
+  }
+
+  .rfs-editor-wide:not(.rfs-editor-drop-hover) > span {
+    opacity: 0;
   }
 
   .rfs-editor-wide-actions:not([hidden]) {
@@ -652,19 +657,30 @@
     color: var(--rm-muted, #666);
   }
 
-  .rfs-editor-append-row:not([hidden]) {
-    margin-block: 6px;
-    margin-inline-end: calc(var(--rfs-editor-row-actions-width) + 6px);
+  .rfs-editor-section-footer {
+    position: relative;
   }
 
-  .rfs-editor-append-row.rfs-editor-append-empty {
-    margin: 0;
+  .rfs-editor-append-row:not(.rfs-editor-append-empty):not([hidden]) {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    z-index: 1;
+    font-size: .85em;
+    line-height: 1.2;
+  }
+
+  .rfs-editor-append-row:not(.rfs-editor-append-empty) > .rfs-editor-row-cells {
+    background: var(--rfs-editor-panel-bg);
   }
 
   .rfs-editor-append-row:not(.rfs-editor-append-empty) .rfs-editor-append-empty-label,
-  .rfs-editor-append-empty .rfs-editor-append-label,
-  .rfs-editor-append-empty .rfs-editor-append-single-label {
+  .rfs-editor-append-empty .rfs-editor-append-new-label {
     display: none;
+  }
+
+  .rfs-editor .rfs-editor-append-row:not(.rfs-editor-append-empty) [data-rfs-append]:not([hidden]) {
+    padding-block: 4px;
   }
 
   .rfs-editor-append-active [data-rfs-append]:not([hidden]) {
@@ -672,7 +688,7 @@
   }
 
   @media (max-width: 550px) {
-    .rfs-editor-append-row .rfs-editor-row-cells {
+    .rfs-editor-append-empty .rfs-editor-row-cells {
       grid-auto-flow: row;
     }
   }
@@ -702,12 +718,9 @@
       max-width: 100%;
     }
 
-    .rfs-editor-row:not([hidden]) {
+    .rfs-editor-row:not([hidden]),
+    .rfs-editor-append-row:not(.rfs-editor-append-empty):not([hidden]) {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .rfs-editor-append-row:not([hidden]) {
-      margin-inline-end: 0;
     }
   }
 

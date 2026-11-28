@@ -61,6 +61,7 @@
   const insertionLine = editor.querySelector('.rfs-editor-section-insertion-line');
   let draggedCard = null;
   let draggedSection = null;
+  let activeAppend = null;
   let highlighted = null;
   let placementCard = null;
   let placementTrigger = null;
@@ -470,13 +471,17 @@
   }
 
   function updateAppendVisibility(append) {
-    append.hidden = !append.classList.contains('rfs-editor-append-empty') &&
-      !editor.classList.contains('rfs-editor-append-active');
+    const active = append === activeAppend;
+    append.hidden = !active && !append.classList.contains('rfs-editor-append-empty');
+    append.classList.toggle('rfs-editor-append-active', active);
   }
 
-  function showAppendTargets(visible) {
-    editor.classList.toggle('rfs-editor-append-active', Boolean(visible));
-    editor.querySelectorAll('.rfs-editor-append-row').forEach(updateAppendVisibility);
+  function setActiveAppend(append) {
+    if (append === activeAppend) return;
+    const previous = activeAppend;
+    activeAppend = append;
+    if (previous) updateAppendVisibility(previous);
+    if (append) updateAppendVisibility(append);
   }
 
   function sectionInsertion(event) {
@@ -502,7 +507,6 @@
     if (!draggedCard && !draggedSection) return;
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', draggedCard?.dataset.fieldId || 'rfs-section');
-    showAppendTargets(draggedCard && !cardIsWide(draggedCard));
   });
 
   editor.addEventListener('dragover', event => {
@@ -519,6 +523,9 @@
       return;
     }
     if (!draggedCard) return;
+
+    const section = event.target.closest('[data-rfs-section]');
+    setActiveAppend(cardIsWide(draggedCard) ? null : section?.querySelector('.rfs-editor-append-row') || null);
 
     const wide = wideInsertion(event);
     if (wide) {
@@ -540,8 +547,15 @@
     }
   });
 
+  editor.addEventListener('dragleave', event => {
+    if (!activeAppend) return;
+    const next = event.relatedTarget || document.elementFromPoint(event.clientX, event.clientY);
+    if (!editor.contains(next)) setActiveAppend(null);
+  });
+
   editor.addEventListener('drop', event => {
     clearHighlight();
+    setActiveAppend(null);
     if (draggedSection) {
       const position = sectionInsertion(event);
       if (!position) return;
@@ -573,7 +587,7 @@
 
   editor.addEventListener('dragend', () => {
     clearHighlight();
-    showAppendTargets(false);
+    setActiveAppend(null);
     editor.classList.remove('rfs-editor-section-dragging');
     draggedCard = null;
     draggedSection = null;
