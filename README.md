@@ -163,8 +163,8 @@ Before upgrading, we recommend that you:
 1. Stop the affected Redmine instances using your usual operational procedure.
 2. Replace the `plugins/redmine_form_sections` directory with the new version, keeping exactly the same directory name.
 3. Restart Redmine.
-4. In **Administration > Plugins**, verify that version 1.1.0 is detected and that only one Redmine Form Sections plugin is installed.
-5. Confirm that the existing YAML configuration is preserved, the visual editor opens, and issues display correctly.
+4. In **Administration > Plugins**, verify that the expected version is detected and that only one Redmine Form Sections plugin is installed.
+5. Verify that the existing YAML configuration is preserved and issues display correctly. If a layout still uses the historical format, the visual editor shows how to start the conversion.
 
 ### Preserving the configuration
 
@@ -178,19 +178,18 @@ When multiple application servers share the `plugins` directory (for example, ov
 
 However, all application instances must be restarted to load the new version.
 
-### Database migration
+### Database schema and YAML conversion
 
-Upgrading to version 1.1.0 from either 0.1.1 or 1.0.0 does not require a database migration. The existing YAML configuration format is retained.
+Upgrading the plugin requires no database schema migration. Historical `left` / `right` layouts still apply when displaying issues. The visual editor requires explicit conversion to `rows` before a historical tracker layout can be edited. Keep an export of the original YAML before the first conversion or save in `rows` format.
 
 ### Rollback
 
-If you encounter a problem:
+Replacing the plugin files leaves the saved YAML in the database. A version that only supports `left` / `right` rejects a configuration containing `rows` sections, even if other sections still use the historical format.
 
-1. Restore the previous plugin version's directory.
-2. Restart the affected Redmine instances.
-3. Verify that issues display correctly.
-
-The YAML configuration stored in Redmine is preserved.
+1. Export the current configuration and keep that export separately so you can restore it later.
+2. If the target version requires `left` / `right` and the configuration contains `rows` sections, open the advanced YAML settings while the current version is still active. Paste and save the compatible export made before switching to `rows`. This restores the layouts as they were at the time of that export.
+3. Restore the previous plugin version's directory and restart the affected Redmine instances.
+4. Check the layouts when creating, editing, and viewing issues.
 
 ## Advanced administration
 

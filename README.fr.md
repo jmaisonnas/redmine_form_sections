@@ -163,8 +163,8 @@ Avant de mettre à jour le plugin, il est recommandé de :
 1. Arrêter les instances Redmine concernées selon la procédure d'exploitation habituelle.
 2. Remplacer le répertoire `plugins/redmine_form_sections` par celui de la nouvelle version, en conservant exactement le même nom de répertoire.
 3. Redémarrer Redmine.
-4. Dans **Administration > Plugins**, vérifier que la version 1.1.0 est détectée et qu'un seul plugin Redmine Form Sections est installé.
-5. Vérifier la conservation de la configuration YAML, l'ouverture de l'éditeur graphique et la présentation des tickets.
+4. Dans **Administration > Plugins**, vérifier que la version attendue est détectée et qu'un seul plugin Redmine Form Sections est installé.
+5. Vérifier la conservation de la configuration YAML et la présentation des tickets. Si une disposition est encore au format historique, l'éditeur indique comment lancer sa conversion.
 
 ### Conservation de la configuration
 
@@ -178,19 +178,18 @@ Lorsque le répertoire `plugins` est partagé entre plusieurs serveurs applicati
 
 En revanche, toutes les instances applicatives doivent être redémarrées afin de charger la nouvelle version.
 
-### Migration de base de données
+### Schéma de la base et conversion du YAML
 
-Le passage à la version 1.1.0 depuis les versions 0.1.1 ou 1.0.0 ne nécessite aucune migration de base de données. Le format de configuration YAML existant est conservé.
+La mise à jour du plugin ne nécessite aucune migration du schéma de la base de données. Les dispositions historiques `left` / `right` restent utilisables pour la présentation des tickets. L'éditeur graphique demande une conversion explicite vers `rows` avant de modifier un tracker historique. Conservez un export du YAML d'origine avant la première conversion ou le premier enregistrement au format `rows`.
 
 ### Retour arrière
 
-En cas de problème :
+Le remplacement des fichiers du plugin laisse le YAML enregistré en base. Une version qui prend uniquement en charge `left` / `right` rejette une configuration qui contient des sections `rows`, même si d'autres sections sont encore au format historique.
 
-1. Restaurer le répertoire de la version précédente.
-2. Redémarrer les instances Redmine concernées.
-3. Vérifier la présentation des tickets.
-
-La configuration YAML enregistrée dans Redmine est conservée.
+1. Exporter la configuration actuelle et conserver cet export séparément pour pouvoir la rétablir ultérieurement.
+2. Si la version cible exige `left` / `right` et que la configuration contient des sections `rows`, ouvrir la configuration YAML avancée pendant que la version actuelle est encore active. Y coller et enregistrer l'export compatible réalisé avant le passage à `rows`. Cette opération rétablit les dispositions à la date de cet export.
+3. Restaurer le répertoire de la version précédente et redémarrer les instances Redmine concernées.
+4. Vérifier les dispositions en création, en modification et en consultation des tickets.
 
 ## Administration avancée
 
