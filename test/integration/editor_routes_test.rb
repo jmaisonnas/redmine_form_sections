@@ -50,7 +50,11 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
                       text: I18n.t(:label_rfs_editor_tracker_configuration, locale: locale)
         help_label = I18n.t(:label_rfs_editor_columns_help, locale: locale)
         assert_select '#rfs-editor-section-list fieldset[data-rfs-section] > legend', text: 'Editor test section', count: 1
-        assert_select '#rfs-editor-section-list .rfs-editor-section-heading .rfs-editor-section-columns select[data-rfs-columns]', count: 1
+        assert_select '#rfs-editor-section-list select[data-rfs-columns]', count: 1 do
+          assert_select 'option', count: 4
+          assert_select 'option[selected][value="1"]', text: I18n.t(:label_rfs_editor_column_count, locale: locale, count: 1)
+          assert_select 'option[value="4"]', text: I18n.t(:label_rfs_editor_column_count, locale: locale, count: 4)
+        end
         assert_select '#rfs-editor-section-list > [data-rfs-section-item] > button[data-rfs-action="add-section"][aria-label=?]:not([title])',
                       I18n.t(:label_rfs_editor_add_before_section, locale: locale, number: 1), count: 1 do
           if RedmineFormSectionsEditorController.helpers.respond_to?(:sprite_icon)
@@ -66,7 +70,7 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
         assert_select '#rfs-editor-section-list .rfs-editor-section-heading .rfs-editor-section-columns details[data-rfs-columns-help][hidden]', count: 1 do
           assert_select 'summary[aria-label=?]:not([title]) > span[aria-hidden="true"]', help_label, text: 'ⓘ', count: 1
           assert_select 'summary + span.rfs-editor-columns-help-text',
-                        text: I18n.t(:text_rfs_editor_right_occupied, locale: locale), count: 1
+                        text: I18n.t(:text_rfs_editor_columns_occupied, locale: locale), count: 1
         end
         assert_select 'form#rfs-editor-titles-form[action=?]', rfs_editor_save_path(tracker_id: tracker.id) do
           assert_select 'input[name="_method"][value="patch"]', count: 1
@@ -89,11 +93,12 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
           assert_select '#rfs-editor-section-list [data-rfs-wide][role="group"][aria-label=?]',
                         I18n.t(:label_rfs_editor_full_width, locale: locale), count: 1
           assert_select 'template#rfs-editor-section-template .rfs-editor-append-empty:not([hidden])', count: 1 do
-            assert_select '[data-rfs-append="0"] [data-rfs-append-left]:not([hidden]) .rfs-editor-append-empty-label',
+            assert_select '[data-rfs-append="0"] [data-rfs-append-label="pair"] .rfs-editor-append-empty-label',
                           text: I18n.t(:label_rfs_editor_left, locale: locale), count: 1
             assert_select '[data-rfs-append="1"]:not([hidden]) .rfs-editor-append-empty-label',
                           text: I18n.t(:label_rfs_editor_right, locale: locale), count: 1
           end
+          assert_select '#rfs-editor-row-template [data-rfs-cell]', count: 4
         end
         assert_select '[data-rfs-pool="true"].rfs-editor-pool-dropzone > .rfs-editor-unclassified > .rfs-editor-pool-search input#rfs-editor-field-search', count: 1
         assert_select '[data-rfs-pool="true"] > .rfs-editor-unclassified > .rfs-editor-pool-list > .rfs-editor-field[data-field-id=?]',
@@ -196,9 +201,9 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
     ordinary = IssueCustomField.create!(name: 'Other editor field', field_format: 'string', trackers: [tracker])
     unknown = 9_007_199_254_740_993
     rows = { 'title' => 'Other section', 'columns' => 2, 'rows' => [[ordinary.id, nil]] }
-    explicit = { 'title' => 'Explicit rows', 'columns' => 2,
-                 'rows' => [[unknown, wide.id], [nil, nil]] }
-    dedicated = explicit.merge('rows' => [[unknown, nil], [wide.id, nil], [nil, nil]])
+    explicit = { 'title' => 'Explicit rows', 'columns' => 4,
+                 'rows' => [[nil, wide.id, nil, unknown], [nil, nil, nil, nil]] }
+    dedicated = explicit.merge('rows' => [[nil, nil, nil, unknown], [wide.id, nil, nil, nil], [nil, nil, nil, nil]])
     other = [{ 'title' => 'Another tracker', 'left' => [ordinary.id] }]
     original_yaml = { 'trackers' => { tracker.id => [rows, explicit], other_tracker.id => other } }.to_yaml
 
@@ -209,6 +214,12 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
       assert_select '#rfs-editor-section-list [data-rfs-section]', count: 2
       assert_select '#rfs-editor-section-list [data-rfs-wide] [data-field-id=?]', wide.id.to_s
       assert_select '#rfs-editor-section-list [data-rfs-wide-row][hidden] [data-rfs-column="left"][data-rfs-wide-id=?]', wide.id.to_s
+      assert_select '#rfs-editor-section-list [data-rfs-column-count="4"]' do
+        assert_select 'select[data-rfs-columns] option[selected][value="4"]', count: 1
+        assert_select '[data-rfs-append]:not([hidden])', count: 4
+        assert_select '[data-rfs-append="3"] [data-rfs-append-label="numbered"]', count: 1
+        assert_select '[data-rfs-column="4"] .rfs-editor-field-warning[data-field-id=?]', unknown.to_s
+      end
       assert_select '[data-rfs-save-notice]', count: 1
       assert_select 'p[data-rfs-save-notice][data-rfs-normalization-notice]',
                     text: I18n.t(:text_rfs_editor_dedicated_full_width_rows), count: 1
@@ -218,14 +229,15 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
         assert_equal [rows, dedicated], JSON.parse(inputs.first['value'])
       end
 
-      edited = [{ title: 'Explicit rows', columns: 2, rows: [[unknown.to_s, nil], [wide.id.to_s, nil], [nil, nil]] },
-                { title: 'Other section', columns: 2, rows: [[nil, ordinary.id.to_s]] }]
+      edited = [{ title: 'Explicit rows', columns: 4,
+                  rows: [[nil, nil, nil, unknown.to_s], [wide.id.to_s, nil, nil, nil], [nil, nil, nil, nil]] },
+                { title: 'Other section', columns: 3, rows: [[nil, nil, ordinary.id.to_s]] }]
       patch EDITOR_PATH, params: update_params(tracker, original_yaml).merge(sections_json: edited.to_json)
       assert_redirected_to rfs_editor_path(tracker_id: tracker.id)
       saved = YAML.safe_load(Setting.plugin_redmine_form_sections.fetch('layouts_yaml')).fetch('trackers')
       assert_equal [
-        dedicated.merge('rows' => [[unknown, nil], [wide.id, nil]]),
-        { 'title' => 'Other section', 'columns' => 2, 'rows' => [[nil, ordinary.id]] }
+        dedicated.merge('rows' => [[nil, nil, nil, unknown], [wide.id, nil, nil, nil]]),
+        { 'title' => 'Other section', 'columns' => 3, 'rows' => [[nil, nil, ordinary.id]] }
       ], saved.fetch(tracker.id)
       assert_equal other, saved.fetch(other_tracker.id)
 

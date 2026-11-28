@@ -1,4 +1,5 @@
-<fieldset class="box rfs-editor-preview" data-rfs-section>
+<% columns = section.fetch('columns') %>
+<fieldset class="box rfs-editor-preview" data-rfs-section data-rfs-column-count="<%= columns %>">
   <legend class="rfs-editor-visually-hidden"><%= section['title'].presence || l(:label_rfs_editor_section_title) %></legend>
   <div class="rfs-editor-section-heading">
     <div class="rfs-editor-section-title">
@@ -15,12 +16,12 @@
         <label>
           <span class="rfs-editor-visually-hidden"><%= l(:label_rfs_editor_columns) %></span>
           <select data-rfs-columns>
-            <%= options_for_select([[l(:label_rfs_editor_one_column), 1], [l(:label_rfs_editor_two_columns), 2]], section['columns']) %>
+            <%= options_for_select(RedmineFormSections::LayoutProvider::COLUMN_COUNTS.map { |count| [l(:label_rfs_editor_column_count, count: count), count] }, columns) %>
           </select>
         </label>
         <details class="rfs-editor-columns-help" data-rfs-columns-help hidden>
           <summary aria-label="<%= l(:label_rfs_editor_columns_help) %>"><span aria-hidden="true">ⓘ</span></summary>
-          <span class="rfs-editor-columns-help-text"><%= l(:text_rfs_editor_right_occupied) %></span>
+          <span class="rfs-editor-columns-help-text"><%= l(:text_rfs_editor_columns_occupied) %></span>
         </details>
       </div>
       <button type="button" class="rfs-editor-icon-button rfs-editor-delete-section" data-rfs-action="delete-section"
@@ -42,24 +43,27 @@
   </div>
 
   <% empty = section['rows'].all? { |row| @full_width_field_ids.include?(row.first) } %>
-  <% two_columns = section['columns'] == 2 %>
   <div class="rfs-editor-section-footer">
     <div class="rfs-editor-append-row<%= ' rfs-editor-append-empty' if empty %>"<%= ' hidden' unless empty %>>
       <div class="rfs-editor-row-cells">
-        <div data-rfs-append="0">
-          <span data-rfs-append-single<%= ' hidden' if two_columns %>>
-            <span class="rfs-editor-append-empty-label"><%= l(:label_rfs_editor_empty_row_drop) %></span>
-            <span class="rfs-editor-append-new-label"><%= l(:label_rfs_editor_drop_new_row) %></span>
-          </span>
-          <span data-rfs-append-left<%= ' hidden' unless two_columns %>>
-            <span class="rfs-editor-append-empty-label"><%= l(:label_rfs_editor_left) %></span>
-            <span class="rfs-editor-append-new-label"><%= l(:label_rfs_editor_new_row_position, side: l(:label_rfs_editor_left)) %></span>
-          </span>
-        </div>
-        <div data-rfs-append="1"<%= ' hidden' unless two_columns %>>
-          <span class="rfs-editor-append-empty-label"><%= l(:label_rfs_editor_right) %></span>
-          <span class="rfs-editor-append-new-label"><%= l(:label_rfs_editor_new_row_position, side: l(:label_rfs_editor_right)) %></span>
-        </div>
+        <% RedmineFormSections::LayoutProvider::COLUMN_COUNTS.each do |number| %>
+          <div data-rfs-append="<%= number - 1 %>"<%= ' hidden' if number > columns %>>
+            <% if number == 1 %>
+              <span data-rfs-append-label="single">
+                <span class="rfs-editor-append-empty-label"><%= l(:label_rfs_editor_empty_row_drop) %></span>
+                <span class="rfs-editor-append-new-label"><%= l(:label_rfs_editor_drop_new_row) %></span>
+              </span>
+            <% end %>
+            <% if number <= 2 %>
+              <% side = l(number == 1 ? :label_rfs_editor_left : :label_rfs_editor_right) %>
+              <span data-rfs-append-label="pair">
+                <span class="rfs-editor-append-empty-label"><%= side %></span>
+                <span class="rfs-editor-append-new-label"><%= l(:label_rfs_editor_new_row_position, side: side) %></span>
+              </span>
+            <% end %>
+            <span data-rfs-append-label="numbered"><%= l(:label_rfs_editor_column_short, number: number) %></span>
+          </div>
+        <% end %>
       </div>
     </div>
     <% wide_label = l(:label_rfs_editor_full_width) %>

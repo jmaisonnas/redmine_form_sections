@@ -9,7 +9,7 @@
   <% labels = %w[
        label_rfs_editor_section_number label_rfs_editor_row_position label_rfs_editor_new_row_position
        label_rfs_editor_add_section label_rfs_editor_add_before_section label_rfs_editor_add_after_last_section
-       label_rfs_editor_single_cell label_rfs_editor_left label_rfs_editor_right label_rfs_editor_full_width
+       label_rfs_editor_single_cell label_rfs_editor_left label_rfs_editor_right label_rfs_editor_column label_rfs_editor_full_width
        label_rfs_editor_unclassified_fields error_rfs_editor_section_title_required
        error_rfs_editor_section_field_required text_rfs_editor_confirm_tracker_change
        text_rfs_editor_confirm_delete_section text_rfs_editor_confirm_delete_row text_rfs_editor_field_moved
@@ -74,6 +74,7 @@
   const ordinaryRows = section => rows(section).filter(row => !isWideRow(row));
   const wideRows = section => rows(section).filter(isWideRow);
   const cells = row => [...row.querySelectorAll('[data-rfs-cell]')];
+  const rowTemplateCells = cells(rowTemplate);
   const cellId = cell => cell.dataset.rfsWideId || cell.querySelector('.rfs-editor-field')?.dataset.fieldId || null;
   const columnCount = section => Number(section.querySelector('[data-rfs-columns]').value);
   const titleInput = section => section.querySelector('.rfs-editor-title-input');
@@ -108,26 +109,33 @@
     return invalidTitle ? titleError : (empty ? fieldsError : null);
   }
 
+  function minimumColumnCount(sectionRows) {
+    let minimum = 1;
+    for (const row of sectionRows) {
+      cells(row).forEach((cell, index) => {
+        if (cellId(cell)) minimum = Math.max(minimum, index + 1);
+      });
+    }
+    return minimum;
+  }
+
   function updateSection(section) {
-    const sectionRows = rows(section);
-    const rightOccupied = sectionRows.some(row => {
-      const right = cells(row)[1];
-      return right && cellId(right);
-    });
+    const minimum = minimumColumnCount(rows(section));
     const columns = section.querySelector('[data-rfs-columns]');
+    const count = Number(columns.value);
+    section.dataset.rfsColumnCount = count;
     const columnsHelp = section.querySelector('[data-rfs-columns-help]');
-    columns.querySelector('option[value="1"]').disabled = rightOccupied;
-    if (!rightOccupied) {
+    for (const option of columns.options) option.disabled = Number(option.value) < minimum;
+    if (minimum === 1) {
       if (columnsHelp.contains(document.activeElement)) columns.focus();
       columnsHelp.open = false;
     }
-    columnsHelp.hidden = !rightOccupied;
+    columnsHelp.hidden = minimum === 1;
 
     const append = section.querySelector('.rfs-editor-append-row');
-    const twoColumns = columnCount(section) === 2;
-    append.querySelector('[data-rfs-append="1"]').hidden = !twoColumns;
-    append.querySelector('[data-rfs-append-single]').hidden = twoColumns;
-    append.querySelector('[data-rfs-append-left]').hidden = !twoColumns;
+    for (const target of append.querySelectorAll('[data-rfs-append]')) {
+      target.hidden = Number(target.dataset.rfsAppend) >= count;
+    }
 
     const visibleRows = ordinaryRows(section);
     append.classList.toggle('rfs-editor-append-empty', visibleRows.length === 0);
@@ -189,9 +197,17 @@
     poolList.insertBefore(card, next || poolList.querySelector('.rfs-editor-pool-empty'));
   }
 
+  function resizeRow(row, count) {
+    const rowCells = cells(row);
+    for (const cell of rowCells.slice(count)) cell.remove();
+    for (let index = rowCells.length; index < count; index++) {
+      rowCells[0].parentElement.append(rowTemplateCells[index].cloneNode(true));
+    }
+  }
+
   function appendRow(section, wideId) {
     const row = rowTemplate.cloneNode(true);
-    if (columnCount(section) === 1) cells(row)[1].remove();
+    resizeRow(row, columnCount(section));
     if (wideId) {
       row.hidden = true;
       row.setAttribute('data-rfs-wide-row', '');
@@ -285,8 +301,12 @@
         return;
       }
 
-      const twoColumns = columnCount(section) === 2;
-      const sideName = index => twoColumns ? (index === 0 ? labels.left : labels.right) : labels.single_cell;
+      const count = columnCount(section);
+      const sideName = index => {
+        if (count === 1) return labels.single_cell;
+        if (count === 2) return index === 0 ? labels.left : labels.right;
+        return translate('column', {number: index + 1});
+      };
       ordinaryRows(section).forEach((row, rowIndex) => {
         cells(row).forEach((cell, index) => {
           if (canPlace(placementCard, cell)) {
@@ -294,7 +314,7 @@
           }
         });
       });
-      for (let side = 0; side < columnCount(section); side++) {
+      for (let side = 0; side < count; side++) {
         offerInSection(translate('new_row_position', {side: sideName(side)}), {section, side});
       }
     });
@@ -439,17 +459,14 @@
     if (!event.target.matches('[data-rfs-columns]')) return;
     const section = event.target.closest('[data-rfs-section]');
     const sectionRows = rows(section);
+    const count = columnCount(section);
 
-    if (columnCount(section) === 1 && sectionRows.some(row => cells(row)[1] && cellId(cells(row)[1]))) {
-      event.target.value = '2';
+    if (count < minimumColumnCount(sectionRows)) {
+      event.target.value = section.dataset.rfsColumnCount;
       return;
     }
 
-    sectionRows.forEach(row => {
-      const rowCells = cells(row);
-      if (columnCount(section) === 1) rowCells[1]?.remove();
-      else if (rowCells.length === 1) rowCells[0].after(cells(rowTemplate)[1].cloneNode(true));
-    });
+    sectionRows.forEach(row => resizeRow(row, count));
     updateSection(section);
     markDirty();
   });

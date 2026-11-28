@@ -108,6 +108,16 @@
     font-size: 11px;
   }
 
+  :is([data-rfs-column-count="3"], [data-rfs-column-count="4"]) .rfs-editor-row .rfs-editor-field-warning .rfs-editor-field-content {
+    flex-basis: 100%;
+  }
+
+  :is([data-rfs-column-count="3"], [data-rfs-column-count="4"]) .rfs-editor-row .rfs-editor-field-warning .rfs-editor-field-id {
+    display: block;
+    margin-inline-start: 0;
+    white-space: normal;
+  }
+
   /* Retrait d un champ invalide de la configuration */
   .rfs-editor-remove-invalid-field {
     flex-shrink: 0;
@@ -674,6 +684,16 @@
     background: var(--rfs-editor-panel-bg);
   }
 
+  [data-rfs-append-label] {
+    display: none;
+  }
+
+  [data-rfs-column-count="1"] [data-rfs-append-label="single"],
+  [data-rfs-column-count="2"] [data-rfs-append-label="pair"],
+  :is([data-rfs-column-count="3"], [data-rfs-column-count="4"]) [data-rfs-append-label="numbered"] {
+    display: inline;
+  }
+
   .rfs-editor-append-row:not(.rfs-editor-append-empty) .rfs-editor-append-empty-label,
   .rfs-editor-append-empty .rfs-editor-append-new-label {
     display: none;
@@ -705,6 +725,13 @@
     display: flex;
     gap: 2px;
     justify-content: flex-end;
+  }
+
+  @container rfs-editor-main (max-width: 42rem) {
+    :is([data-rfs-column-count="3"], [data-rfs-column-count="4"]) :is(.rfs-editor-row, .rfs-editor-append-empty) > .rfs-editor-row-cells {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   @container rfs-editor-main (max-width: 29rem) {
@@ -862,7 +889,7 @@
         <%= render partial: 'section_item', locals: { section: { 'title' => '', 'columns' => 2, 'rows' => [] }, number: 1 } %>
       </template>
       <template id="rfs-editor-row-template">
-        <%= render partial: 'row', locals: { row: [nil, nil] } %>
+        <%= render partial: 'row', locals: { row: Array.new(RedmineFormSections::LayoutProvider::COLUMN_COUNTS.end) } %>
       </template>
 
     <% end %> <%# Fin du formulaire %>

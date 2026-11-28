@@ -5,7 +5,7 @@
       <% wide = wide_row && index.zero? %>
       <div class="rfs-editor-cell"
            data-rfs-cell
-           data-rfs-column="<%= index.zero? ? 'left' : 'right' %>"
+           data-rfs-column="<%= %w[left right][index] || index + 1 %>"
            <% if wide %>data-rfs-wide-id="<%= id %>"<% end %>>
         <% if id && !wide %>
           <%= render partial: 'field', locals: { id: id, full_width: false } %>

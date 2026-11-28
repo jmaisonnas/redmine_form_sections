@@ -2,6 +2,7 @@ require 'yaml'
 
 module RedmineFormSections
   class LayoutProvider
+    COLUMN_COUNTS = (1..4).freeze
 
     class InvalidConfiguration < StandardError
       attr_reader :translation_key, :interpolation
@@ -169,7 +170,7 @@ module RedmineFormSections
     def self.validate_rows!(section, tracker_id)
       columns = section['columns']
       rows = section['rows']
-      unless columns.is_a?(Integer) && (1..4).cover?(columns) && rows.is_a?(Array) &&
+      unless columns.is_a?(Integer) && COLUMN_COUNTS.cover?(columns) && rows.is_a?(Array) &&
              rows.all? { |row| row.is_a?(Array) && row.size == columns &&
                         row.all? { |id| id.nil? || (id.is_a?(Integer) && id.positive?) } }
         raise InvalidConfiguration.new(:error_rfs_yaml_invalid_rows, tracker_id: tracker_id, title: section['title'])
