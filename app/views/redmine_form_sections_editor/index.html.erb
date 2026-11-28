@@ -128,7 +128,8 @@
 
   /* Palette de l'éditeur PRO.
     Utiliser les couleurs du thème lorsqu'elles sont disponibles. */
-  .rfs-editor {
+  .rfs-editor,
+  .rfs-editor-edit-controls {
     --rfs-editor-panel-bg: var(--rm-surface, #f5f7f9);
     --rfs-editor-card-bg: var(--rm-surface-2, #ffffff);
     --rfs-editor-border: var(--rm-border, #c5d0d8);
@@ -401,10 +402,10 @@
     justify-content: space-between;
     flex-wrap: wrap;
 
-    gap: 12px 16px;
+    gap: 8px 16px;
 
-    padding: 12px;
-    margin-bottom: 24px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
 
     border: 1px solid var(--rfs-editor-border);
     border-radius: 6px;
@@ -412,20 +413,33 @@
     background: var(--rfs-editor-panel-bg);
   }
 
-  /* Commandes de création d une section */
-  .rfs-editor-new-section-controls {
+  .rfs-editor-tracker-form,
+  #rfs-editor-save-controls:not([hidden]) {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-
     gap: 8px;
+  }
+
+  .rfs-editor-tracker-form {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .rfs-editor-tracker-form select {
+    max-width: 100%;
+  }
+
+  @media (max-width: 650px) {
+    .rfs-editor-tracker-form,
+    .rfs-editor-tracker-form select {
+      width: 100%;
+    }
   }
 
   /* Indication de modifications non enregistrées */
   .rfs-editor-unsaved:not([hidden]) {
     display: inline-block;
-
-    margin-right: 10px;
 
     color: color-mix(
       in srgb,
@@ -436,7 +450,9 @@
     font-weight: 600;
   }
 
-  .rfs-editor-save-notice {
+  .rfs-editor-save-notice,
+  .rfs-editor-invalid-yaml-warning,
+  #rfs-editor-status {
     flex-basis: 100%;
     margin: 0;
   }
@@ -459,8 +475,6 @@
 
   /* Bouton secondaire : Annuler */
   .rfs-editor-edit-controls .rfs-editor-cancel-button {
-    margin-right: 6px;
-
     border: 1px solid var(--rm-border-2, #a5b0b8);
 
     background: var(--rm-surface-2, #ffffff);
@@ -485,12 +499,46 @@
 
   .rfs-editor-main fieldset[data-rfs-section] {
     min-inline-size: 0;
+    margin-block: 0;
+  }
+
+  .rfs-editor .rfs-editor-add-section {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 28px;
+    height: 28px;
+    margin-inline: auto;
+  }
+
+  .rfs-editor .rfs-editor-add-section:focus-visible {
+    outline: 2px solid var(--rm-accent, #4b91c2);
+    outline-offset: -2px;
+  }
+
+  .rfs-editor-section-dragging .rfs-editor-add-section {
+    visibility: hidden;
+  }
+
+  .rfs-editor-add-section-label {
+    display: none;
+  }
+
+  .rfs-editor-section-list-empty > .rfs-editor-add-section {
+    width: auto;
+    padding-inline: 8px;
+    border-color: var(--rfs-editor-border);
+    color: inherit;
+  }
+
+  .rfs-editor-section-list-empty .rfs-editor-add-section-label {
+    display: inline;
   }
 
   /* Avertissement lorsque le YAML enregistré est invalide */
   .rfs-editor-invalid-yaml-warning {
-    margin: 8px 0 18px;
-    padding: 12px 14px;
+    padding: 6px 8px;
 
     border: 1px solid #d97706;
     border-radius: 6px;
@@ -662,7 +710,7 @@
   }
 
   #rfs-editor-status:empty {
-    margin: 0;
+    position: absolute;
   }
 
   #rfs-editor-placement {
@@ -675,11 +723,10 @@
 
 </style>
 
-<%= form_tag(rfs_editor_path, method: :get) do %>
-
-  <p>
+<% editable_tracker = @tracker && !@migration_required %>
+<div class="rfs-editor-edit-controls">
+  <%= form_tag(rfs_editor_path, method: :get, class: 'rfs-editor-tracker-form') do %>
     <%= label_tag :tracker_id, l(:label_rfs_editor_tracker_configuration) %>
-
     <%= select_tag :tracker_id,
           options_for_select(
             @trackers.map do |tracker|
@@ -687,29 +734,51 @@
             end,
             @tracker&.id
           ),
-          include_blank: l(:label_rfs_editor_select_tracker),
-          style: 'min-width: 300px; max-width: 100%;'
-    %>
+          include_blank: l(:label_rfs_editor_select_tracker) %>
 
     <noscript>
       <%= submit_tag l(:label_rfs_editor_show) %>
     </noscript>
-  </p>
+  <% end %>
 
-<% end %>
+  <% if editable_tracker %>
+    <div id="rfs-editor-save-controls"<%= ' hidden' unless @dedicated_full_width_rows %>>
+      <span class="rfs-editor-unsaved" hidden>
+        ● <%= l(:label_rfs_editor_unsaved) %>
+      </span>
+      <%= button_tag l(:button_cancel),
+                    type: 'button',
+                    id: 'rfs-editor-cancel',
+                    class: 'rfs-editor-cancel-button',
+                    data: { cancel_url: rfs_editor_path(tracker_id: @tracker.id) } %>
+      <%= submit_tag l(:button_rfs_editor_save),
+                    name: nil,
+                    form: 'rfs-editor-titles-form',
+                    class: 'rfs-editor-save-button',
+                    data: { disable_with: false } %>
+    </div>
 
-<% if @invalid_saved_yaml %>
-  <div class="rfs-editor-invalid-yaml-warning" role="alert">
-    <%= l(:warning_rfs_editor_invalid_yaml) %>
-  </div>
-<% end %>
+    <% if @dedicated_full_width_rows %>
+      <p class="rfs-editor-save-notice" data-rfs-save-notice data-rfs-normalization-notice><%= l(:text_rfs_editor_dedicated_full_width_rows) %></p>
+    <% end %>
+    <p id="rfs-editor-status" role="status"></p>
+  <% end %>
 
-<% if @migration_required %>
-  <div class="rfs-editor-invalid-yaml-warning" role="alert">
-    <%= l(:text_rfs_editor_migration_required) %>
-    <%= link_to l(:label_rfs_migrate_layouts), rfs_migration_path %>
-  </div>
-<% elsif @tracker %>
+  <% if @invalid_saved_yaml %>
+    <div class="rfs-editor-invalid-yaml-warning" role="alert">
+      <%= l(:warning_rfs_editor_invalid_yaml) %>
+    </div>
+  <% end %>
+
+  <% if @migration_required %>
+    <div class="rfs-editor-invalid-yaml-warning" role="alert">
+      <%= l(:text_rfs_editor_migration_required) %>
+      <%= link_to l(:label_rfs_migrate_layouts), rfs_migration_path %>
+    </div>
+  <% end %>
+</div>
+
+<% if editable_tracker %>
   <div class="rfs-editor">
 
     <div class="rfs-editor-main">
@@ -729,64 +798,20 @@
       <%= hidden_field_tag :yaml_fingerprint,
                           @yaml_fingerprint %>
 
-      <div class="rfs-editor-edit-controls">
-
-        <div class="rfs-editor-new-section-controls">
-
-          <label for="rfs-editor-new-section-columns">
-            <%= l(:label_rfs_editor_new_section) %>
-          </label>
-
-          <select id="rfs-editor-new-section-columns">
-            <option value="2"><%= l(:label_rfs_editor_two_columns) %></option>
-            <option value="1"><%= l(:label_rfs_editor_one_column) %></option>
-          </select>
-
-          <button type="button" id="rfs-editor-add-section">
-            + <%= l(:button_add) %>
-          </button>
-
-        </div>
-
-        <span id="rfs-editor-save-controls"<%= ' hidden' unless @dedicated_full_width_rows %>>
-
-          <span class="rfs-editor-unsaved" hidden>
-            ● <%= l(:label_rfs_editor_unsaved) %>
-          </span>
-
-          <%= button_tag l(:button_cancel),
-                        type: 'button',
-                        id: 'rfs-editor-cancel',
-                        class: 'rfs-editor-cancel-button',
-                        data: {
-                          cancel_url: rfs_editor_path(tracker_id: @tracker.id)
-                        } %>
-
-          <%= submit_tag l(:button_rfs_editor_save),
-                        name: nil,
-                        class: 'rfs-editor-save-button',
-                        data: { disable_with: false } %>
-
-        </span>
-
-        <% if @dedicated_full_width_rows %>
-          <p class="rfs-editor-save-notice" data-rfs-save-notice data-rfs-normalization-notice><%= l(:text_rfs_editor_dedicated_full_width_rows) %></p>
-        <% end %>
-
-      </div>
-
       <p id="rfs-editor-no-layout"<%= ' hidden' unless @sections.empty? %>>
         <%= l(:label_rfs_editor_empty_layout) %>
       </p>
 
-      <div id="rfs-editor-section-list">
-        <% @sections.each do |section| %>
-          <%= render partial: 'section', locals: { section: section } %>
+      <div id="rfs-editor-section-list" class="<%= 'rfs-editor-section-list-empty' if @sections.empty? %>">
+        <% @sections.each_with_index do |section, index| %>
+          <%= render partial: 'section_item', locals: { section: section, number: index + 1 } %>
         <% end %>
+        <% last_label = @sections.empty? ? :label_rfs_editor_add_section : :label_rfs_editor_add_after_last_section %>
+        <%= render partial: 'add_section', locals: { label: l(last_label), last: true } %>
       </div>
 
       <template id="rfs-editor-section-template">
-        <%= render partial: 'section', locals: { section: { 'title' => '', 'columns' => 2, 'rows' => [] } } %>
+        <%= render partial: 'section_item', locals: { section: { 'title' => '', 'columns' => 2, 'rows' => [] }, number: 1 } %>
       </template>
       <template id="rfs-editor-row-template">
         <%= render partial: 'row', locals: { row: [nil, nil] } %>
@@ -845,7 +870,7 @@
 
   </aside>
 
-  <p id="rfs-editor-status" role="status"></p>
+  <p id="rfs-editor-field-moved" class="rfs-editor-visually-hidden" role="status"></p>
   <dialog id="rfs-editor-placement" aria-labelledby="rfs-editor-placement-title">
     <form>
       <p id="rfs-editor-placement-title"></p>

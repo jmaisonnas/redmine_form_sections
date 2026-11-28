@@ -40,12 +40,28 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
 
         assert_response :success
         assert_select "#admin-menu a[href='#{EDITOR_PATH}']", text: 'Form Sections', count: 1
-        assert_select "form[action='#{EDITOR_PATH}'] select#tracker_id", count: 1
+        assert_select ".rfs-editor-edit-controls form[method='get'][action='#{EDITOR_PATH}'] select#tracker_id", count: 1
+        assert_select '.rfs-editor-edit-controls #rfs-editor-save-controls[hidden]' do
+          assert_select 'input.rfs-editor-save-button[form="rfs-editor-titles-form"][value=?]',
+                        I18n.t(:button_rfs_editor_save, locale: locale), count: 1
+        end
         assert_select 'label[for="tracker_id"]',
                       text: I18n.t(:label_rfs_editor_tracker_configuration, locale: locale)
         help_label = I18n.t(:label_rfs_editor_columns_help, locale: locale)
         assert_select '#rfs-editor-section-list fieldset[data-rfs-section] > legend', text: 'Editor test section', count: 1
         assert_select '#rfs-editor-section-list .rfs-editor-section-heading .rfs-editor-section-columns select[data-rfs-columns]', count: 1
+        assert_select '#rfs-editor-section-list > [data-rfs-section-item] > button[data-rfs-action="add-section"][aria-label=?]:not([title])',
+                      I18n.t(:label_rfs_editor_add_before_section, locale: locale, number: 1), count: 1 do
+          if RedmineFormSectionsEditorController.helpers.respond_to?(:sprite_icon)
+            assert_select 'svg.icon-svg[aria-hidden="true"] use[href$="#icon--add"]', count: 1
+          else
+            assert_select 'span.icon-only.icon-add', count: 1
+          end
+        end
+        assert_select '#rfs-editor-section-list > button[data-rfs-action="add-section"][aria-label=?]:not([title])',
+                      I18n.t(:label_rfs_editor_add_after_last_section, locale: locale), count: 1
+        assert_select '#rfs-editor-section-list button.rfs-editor-section-handle[draggable="true"][aria-label=?]:not([title])',
+                      I18n.t(:label_rfs_editor_move_section, locale: locale), count: 1
         assert_select '#rfs-editor-section-list .rfs-editor-section-heading .rfs-editor-section-columns details[data-rfs-columns-help][hidden]', count: 1 do
           assert_select 'summary[aria-label=?]:not([title]) > span[aria-hidden="true"]', help_label, text: 'ⓘ', count: 1
           assert_select 'summary + span.rfs-editor-columns-help-text',
@@ -53,7 +69,6 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
         end
         assert_select 'form#rfs-editor-titles-form[action=?]', rfs_editor_save_path(tracker_id: tracker.id) do
           assert_select 'input[name="_method"][value="patch"]', count: 1
-          assert_select 'input.rfs-editor-save-button[value=?]', I18n.t(:button_rfs_editor_save, locale: locale)
           assert_select '[data-rfs-column="left"] .rfs-editor-field[data-field-id=?][draggable="true"]', field.id.to_s, count: 1 do
             assert_select 'button[data-rfs-action="place-field"][aria-label=?]:not([title]) > svg[aria-hidden="true"]',
                           I18n.t(:label_rfs_editor_move_named_field, name: field.name, locale: locale), count: 1
@@ -78,6 +93,8 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
           end
         end
         assert_select '[data-rfs-pool="true"]', count: 1
+        assert_select '.rfs-editor-edit-controls #rfs-editor-status[role="status"]', count: 1
+        assert_select '#rfs-editor-field-moved.rfs-editor-visually-hidden[role="status"]', count: 1
         assert_includes response.body, "editor.addEventListener('dragstart'"
         assert_includes response.body, "editor.addEventListener('drop'"
 
@@ -85,6 +102,24 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
         assert_response :success
         assert_select "a[href='#{EDITOR_PATH}']", text: I18n.t(:label_rfs_open_visual_editor, locale: locale), count: 1
       end
+    end
+  end
+
+  def test_editor_shows_one_add_button_only_when_an_empty_tracker_is_selected
+    log_user('admin', 'admin')
+    with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => "trackers: {}\n" }) do
+      get EDITOR_PATH
+      assert_response :success
+      assert_select '.rfs-editor-edit-controls select#tracker_id', count: 1
+      assert_select '#rfs-editor-save-controls, button[data-rfs-action="add-section"]', count: 0
+
+      get EDITOR_PATH, params: { tracker_id: Tracker.first!.id }
+      assert_response :success
+      assert_select '#rfs-editor-section-list.rfs-editor-section-list-empty > button[data-rfs-action="add-section"][aria-label=?]:not([title])',
+                    I18n.t(:label_rfs_editor_add_section), count: 1 do
+        assert_select '.rfs-editor-add-section-label', text: I18n.t(:label_rfs_editor_add_section)
+      end
+      assert_select '#rfs-editor-section-list [data-rfs-section]', count: 0
     end
   end
 

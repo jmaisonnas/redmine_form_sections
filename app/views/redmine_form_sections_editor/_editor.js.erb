@@ -8,6 +8,7 @@
 
   <% labels = %w[
        label_rfs_editor_section_number label_rfs_editor_row_position label_rfs_editor_new_row_position
+       label_rfs_editor_add_section label_rfs_editor_add_before_section label_rfs_editor_add_after_last_section
        label_rfs_editor_single_cell label_rfs_editor_left label_rfs_editor_right label_rfs_editor_full_width
        label_rfs_editor_unclassified_fields error_rfs_editor_section_title_required
        error_rfs_editor_section_field_required text_rfs_editor_confirm_tracker_change
@@ -41,8 +42,7 @@
   const sectionList = document.getElementById('rfs-editor-section-list');
   const sectionsInput = document.getElementById('rfs-editor-sections-json');
   const emptyLayout = document.getElementById('rfs-editor-no-layout');
-  const addSection = document.getElementById('rfs-editor-add-section');
-  const newSectionColumns = document.getElementById('rfs-editor-new-section-columns');
+  const addSectionAtEnd = sectionList.lastElementChild;
   const sectionTemplate = document.getElementById('rfs-editor-section-template').content.firstElementChild;
   const rowTemplate = document.getElementById('rfs-editor-row-template').content.firstElementChild;
 
@@ -54,6 +54,7 @@
   const cards = new Map([...editor.querySelectorAll('.rfs-editor-field')].map(card => [card.dataset.fieldId, card]));
 
   const status = document.getElementById('rfs-editor-status');
+  const fieldMoved = document.getElementById('rfs-editor-field-moved');
   const dialog = document.getElementById('rfs-editor-placement');
   const destinationSelect = document.getElementById('rfs-editor-destination');
   const insertionLine = editor.querySelector('.rfs-editor-section-insertion-line');
@@ -77,6 +78,17 @@
   const wideBox = section => section.querySelector('[data-rfs-wide]');
   const cardIsWide = card => card.dataset.fullWidth === 'true';
   const wideCards = section => [...wideBox(section).querySelectorAll('.rfs-editor-field')];
+
+  function updateSectionInsertions() {
+    const currentSections = sections();
+    const empty = currentSections.length === 0;
+    emptyLayout.hidden = !empty;
+    sectionList.classList.toggle('rfs-editor-section-list-empty', empty);
+    addSectionAtEnd.setAttribute('aria-label', empty ? labels.add_section : labels.add_after_last_section);
+    currentSections.forEach((section, index) => {
+      section.previousElementSibling.setAttribute('aria-label', translate('add_before_section', {number: index + 1}));
+    });
+  }
 
   function showValidationErrors(section) {
     const title = titleInput(section);
@@ -231,7 +243,8 @@
     if (source && source !== destination) updateSection(source);
     if (destination) updateSection(destination);
     updatePool();
-    status.textContent = labels.field_moved;
+    status.textContent = '';
+    fieldMoved.textContent = labels.field_moved;
     markDirty();
     return true;
   }
@@ -348,6 +361,16 @@
     const row = button.closest('.rfs-editor-row');
 
     switch (button.dataset.rfsAction) {
+      case 'add-section': {
+        const item = sectionTemplate.cloneNode(true);
+        const before = button.closest('[data-rfs-section-item]') || addSectionAtEnd;
+        sectionList.insertBefore(item, before);
+        const added = item.querySelector('[data-rfs-section]');
+        updateSection(added);
+        updateSectionInsertions();
+        titleInput(added).focus();
+        break;
+      }
       case 'place-field':
         openPlacement(button);
         return;
@@ -385,14 +408,16 @@
         deleteRow(section, row);
         return;
       case 'delete-section': {
-        const title = sectionTitle(section, sections().indexOf(section));
+        const currentSections = sections();
+        const index = currentSections.indexOf(section);
+        const title = sectionTitle(section, index);
         if (!window.confirm(translate('confirm_delete_section', {title}))) return;
         section.querySelectorAll('.rfs-editor-field').forEach(returnToPool);
-        const next = section.nextElementSibling || section.previousElementSibling;
-        section.remove();
-        emptyLayout.hidden = sections().length > 0;
+        const next = currentSections[index + 1] || currentSections[index - 1];
+        section.parentElement.remove();
+        updateSectionInsertions();
         updatePool();
-        (next ? titleInput(next) : addSection).focus();
+        (next ? titleInput(next) : addSectionAtEnd).focus();
         break;
       }
       default: {
@@ -405,16 +430,6 @@
         titleInput(section).focus();
       }
     }
-    markDirty();
-  });
-
-  addSection.addEventListener('click', () => {
-    const section = sectionTemplate.cloneNode(true);
-    section.querySelector('[data-rfs-columns]').value = newSectionColumns.value;
-    sectionList.append(section);
-    updateSection(section);
-    emptyLayout.hidden = true;
-    titleInput(section).focus();
     markDirty();
   });
 
@@ -472,13 +487,16 @@
       const box = section.getBoundingClientRect();
       return event.clientY < box.top + box.height / 2;
     });
-    return {before, top: before ? before.getBoundingClientRect().top - 4 : bounds.bottom + 4, bounds};
+    const target = before ? before.previousElementSibling : addSectionAtEnd;
+    const gap = target.getBoundingClientRect();
+    return {before: before ? before.parentElement : addSectionAtEnd, top: gap.top + gap.height / 2, bounds};
   }
 
   editor.addEventListener('dragstart', event => {
     draggedCard = event.target.closest('.rfs-editor-field[draggable="true"]');
     if (event.target.closest('.rfs-editor-section-handle')) {
       draggedSection = event.target.closest('[data-rfs-section]');
+      editor.classList.add('rfs-editor-section-dragging');
     }
     if (!draggedCard && !draggedSection) return;
     event.dataTransfer.effectAllowed = 'move';
@@ -527,10 +545,11 @@
       const position = sectionInsertion(event);
       if (!position) return;
       event.preventDefault();
-      if (position.before === draggedSection || position.before === draggedSection.nextElementSibling ||
-          (!position.before && !draggedSection.nextElementSibling)) return;
+      const draggedItem = draggedSection.parentElement;
+      if (position.before === draggedItem || position.before === draggedItem.nextElementSibling) return;
 
-      sectionList.insertBefore(draggedSection, position.before || null);
+      sectionList.insertBefore(draggedItem, position.before);
+      updateSectionInsertions();
       markDirty();
       return;
     }
@@ -554,6 +573,7 @@
   editor.addEventListener('dragend', () => {
     clearHighlight();
     showAppendTargets(false);
+    editor.classList.remove('rfs-editor-section-dragging');
     draggedCard = null;
     draggedSection = null;
   });
