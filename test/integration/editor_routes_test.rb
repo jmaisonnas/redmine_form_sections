@@ -31,6 +31,7 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
     admin = User.find_by!(login: 'admin')
     tracker = Tracker.first!
     field = IssueCustomField.create!(name: 'Editor route field', field_format: 'string', trackers: [tracker])
+    unclassified = IssueCustomField.create!(name: 'Editor unclassified field', field_format: 'string', trackers: [tracker])
     yaml = { 'trackers' => { tracker.id => [{ 'title' => 'Editor test section', 'columns' => 1, 'rows' => [[field.id]] }] } }.to_yaml
 
     with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => yaml }) do
@@ -92,7 +93,9 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
                           text: I18n.t(:label_rfs_editor_right, locale: locale), count: 1
           end
         end
-        assert_select '[data-rfs-pool="true"]', count: 1
+        assert_select '[data-rfs-pool="true"].rfs-editor-pool-dropzone > .rfs-editor-unclassified > .rfs-editor-pool-search input#rfs-editor-field-search', count: 1
+        assert_select '[data-rfs-pool="true"] > .rfs-editor-unclassified > .rfs-editor-pool-list > .rfs-editor-field[data-field-id=?]',
+                      unclassified.id.to_s, count: 1
         assert_select '.rfs-editor-edit-controls #rfs-editor-status[role="status"]', count: 1
         assert_select '#rfs-editor-field-moved.rfs-editor-visually-hidden[role="status"]', count: 1
         assert_includes response.body, "editor.addEventListener('dragstart'"

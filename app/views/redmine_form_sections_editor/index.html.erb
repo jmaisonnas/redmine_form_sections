@@ -144,11 +144,13 @@
     --rfs-editor-row-actions-width: 76px;
   }
 
+  .rfs-editor-pool-dropzone {
+    align-self: stretch;
+    min-width: 0;
+  }
+
   /* Panneau des champs non classés */
   .rfs-editor-unclassified {
-    align-self: stretch;
-
-    min-width: 0;
     padding: 12px;
 
     border: 1px solid var(--rfs-editor-border);
@@ -161,6 +163,38 @@
   .rfs-editor-unclassified h3 {
     margin-top: 0;
     margin-bottom: 12px;
+  }
+
+  @supports (position: sticky) and (overflow: clip) and selector(#wrapper:has(.rfs-editor)) {
+    @media (min-width: 901px) and (min-height: 480px) {
+      /* Keep the page as the scroll container for the editor's sticky panel. */
+      #wrapper:has(.rfs-editor),
+      #content:has(.rfs-editor) {
+        overflow: clip;
+      }
+
+      .rfs-editor-unclassified {
+        --rfs-editor-pool-top: calc(var(--rm-topbar-h, 0px) + var(--rm-header-h, 0px) + 12px);
+
+        display: flex;
+        flex-direction: column;
+        position: sticky;
+        inset-block-start: var(--rfs-editor-pool-top);
+        box-sizing: border-box;
+        /* Keep the panel below the header when its bottom reaches the end of the grid. */
+        max-height: calc(100vh - var(--rfs-editor-pool-top) - 8rem);
+        max-height: calc(100dvh - var(--rfs-editor-pool-top) - 8rem);
+      }
+
+      .rfs-editor-unclassified > :not(.rfs-editor-pool-list) {
+        flex: none;
+      }
+
+      .rfs-editor-pool-list {
+        min-height: 0;
+        overflow-y: auto;
+      }
+    }
   }
 
   /* Recherche parmi les champs non classés */
@@ -199,11 +233,11 @@
   }
 
   /* Masquer les cartes exclues par le filtre */
-  .rfs-editor-unclassified > .rfs-editor-field.rfs-editor-filtered {
+  .rfs-editor-pool-list > .rfs-editor-field.rfs-editor-filtered {
     display: none;
   }
 
-  .rfs-editor-unclassified > .rfs-editor-field + .rfs-editor-field {
+  .rfs-editor-pool-list > .rfs-editor-field + .rfs-editor-field {
     margin-block-start: 5px;
   }
 
@@ -224,7 +258,8 @@
   }
 
   /* Mettre en évidence la zone de destination */
-  .rfs-editor-drop-hover {
+  .rfs-editor-drop-hover,
+  .rfs-editor-drop-hover > .rfs-editor-unclassified {
     background: var(--rm-accent-soft, #e5f2fc) !important;
     outline: none;
     box-shadow: inset 0 -3px 0 var(--rm-accent, #4b91c2);
@@ -821,53 +856,55 @@
 
   </div>
 
-  <aside class="rfs-editor-unclassified rfs-editor-preview"
+  <aside class="rfs-editor-pool-dropzone"
         data-rfs-pool="true"
         data-field-order="<%= @available_field_ids.map(&:to_s).to_json %>">
+    <div class="rfs-editor-unclassified rfs-editor-preview">
+      <h3>
+        <%= l(:label_rfs_editor_unclassified_fields) %>
+        (<span id="rfs-editor-unclassified-count"><%= @unclassified_fields.size %></span>)
+      </h3>
 
-    <h3>
-      <%= l(:label_rfs_editor_unclassified_fields) %>
-      (<span id="rfs-editor-unclassified-count"><%= @unclassified_fields.size %></span>)
-    </h3>
+      <div class="rfs-editor-pool-search">
+        <input
+          type="text"
+          id="rfs-editor-field-search"
+          placeholder="<%= l(:label_rfs_editor_search_fields) %>"
+          aria-label="<%= l(:label_rfs_editor_search_fields) %>"
+          autocomplete="off">
 
-    <div class="rfs-editor-pool-search">
-      <input
-        type="text"
-        id="rfs-editor-field-search"
-        placeholder="<%= l(:label_rfs_editor_search_fields) %>"
-        aria-label="<%= l(:label_rfs_editor_search_fields) %>"
-        autocomplete="off">
+        <button
+          type="button"
+          id="rfs-editor-clear-search"
+          title="<%= l(:label_rfs_editor_clear_search) %>"
+          aria-label="<%= l(:label_rfs_editor_clear_search) %>"
+          hidden>×</button>
+      </div>
 
-      <button
-        type="button"
-        id="rfs-editor-clear-search"
-        title="<%= l(:label_rfs_editor_clear_search) %>"
-        aria-label="<%= l(:label_rfs_editor_clear_search) %>"
-        hidden>×</button>
+      <p id="rfs-editor-search-results"
+        class="rfs-editor-search-feedback"
+        aria-live="polite"
+        hidden>
+        <%= l(:label_rfs_editor_search_results) %> :
+        <span id="rfs-editor-search-count">0</span>
+      </p>
+
+      <p id="rfs-editor-search-empty"
+        class="rfs-editor-search-feedback"
+        hidden>
+        <%= l(:label_rfs_editor_no_search_results) %>
+      </p>
+
+      <div class="rfs-editor-pool-list">
+        <% @unclassified_fields.each do |field| %>
+          <%= render partial: 'field', locals: { id: field.id, full_width: field.full_width_layout? } %>
+        <% end %>
+
+        <p class="rfs-editor-pool-empty"<%= ' hidden' unless @unclassified_fields.empty? %>>
+          <%= l(:label_rfs_editor_all_fields_classified) %>
+        </p>
+      </div>
     </div>
-
-    <p id="rfs-editor-search-results"
-      class="rfs-editor-search-feedback"
-      aria-live="polite"
-      hidden>
-      <%= l(:label_rfs_editor_search_results) %> :
-      <span id="rfs-editor-search-count">0</span>
-    </p>
-
-    <p id="rfs-editor-search-empty"
-      class="rfs-editor-search-feedback"
-      hidden>
-      <%= l(:label_rfs_editor_no_search_results) %>
-    </p>
-
-    <% @unclassified_fields.each do |field| %>
-      <%= render partial: 'field', locals: { id: field.id, full_width: field.full_width_layout? } %>
-    <% end %>
-
-    <p class="rfs-editor-pool-empty"<%= ' hidden' unless @unclassified_fields.empty? %>>
-      <%= l(:label_rfs_editor_all_fields_classified) %>
-    </p>
-
   </aside>
 
   <p id="rfs-editor-field-moved" class="rfs-editor-visually-hidden" role="status"></p>
