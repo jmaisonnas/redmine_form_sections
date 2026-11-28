@@ -27,7 +27,7 @@ en:
   error_rfs_yaml_missing_title: "Section %{index} of tracker %{tracker_id} must have a title."
   error_rfs_yaml_left_required: "Tracker %{tracker_id}, section \"%{title}\": the left column is required."
   error_rfs_yaml_invalid_column: "Tracker %{tracker_id}, section \"%{title}\": column %{column} must contain a list of positive field IDs."
-  error_rfs_yaml_invalid_rows: 'Tracker %{tracker_id}, section "%{title}": columns must be 1 or 2, and each row must contain that many positive field IDs or null cells.'
+  error_rfs_yaml_invalid_rows: 'Tracker %{tracker_id}, section "%{title}": columns must be an integer between 1 and 4, and each row must contain that many cells with a positive field ID or null.'
   error_rfs_yaml_empty_section: "Tracker %{tracker_id}, section \"%{title}\": the section must contain at least one field."
   error_rfs_yaml_duplicate_field: "Tracker %{tracker_id}: field %{field_id} is declared more than once."
   error_rfs_yaml_unknown_section_key: 'Tracker %{tracker_id}, section "%{title}": unknown property "%{key}".'

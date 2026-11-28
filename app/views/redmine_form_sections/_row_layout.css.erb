@@ -1,16 +1,45 @@
   .rfs-section > .rfs-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(var(--rfs-visible-columns, 1), minmax(0, 1fr));
+    column-gap: 16px;
     align-items: start;
   }
 
-  .rfs-section > .rfs-row-two-columns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 16px;
+  .rfs-section[data-rfs-columns="2"] > .rfs-row {
+    --rfs-visible-columns: var(--rfs-columns);
+  }
+
+  .rfs-section:is([data-rfs-columns="3"], [data-rfs-columns="4"]) {
+    container: rfs-ticket-section / inline-size;
+  }
+
+  :is(#rfs-sections, .rfs-show-sections) :is([data-rfs-columns="3"], [data-rfs-columns="4"]) > .rfs-row > .rfs-cell > :is(p, .attribute) {
+    padding-inline-start: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :is(#rfs-sections, .rfs-show-sections) :is([data-rfs-columns="3"], [data-rfs-columns="4"]) > .rfs-row > .rfs-cell > :is(p, .attribute) > :is(label:first-child, .label) {
+    display: block;
+    float: none;
+    inline-size: auto;
+    margin-inline-start: 0;
+    text-align: start;
+  }
+
+  @container rfs-ticket-section (min-width: 42rem) {
+    .rfs-section[data-rfs-columns="3"] > .rfs-row {
+      --rfs-visible-columns: var(--rfs-columns);
+    }
+  }
+
+  @container rfs-ticket-section (min-width: 56rem) {
+    .rfs-section[data-rfs-columns="4"] > .rfs-row {
+      --rfs-visible-columns: var(--rfs-columns);
+    }
   }
 
   @media (max-width: 899px) {
-    .rfs-section > .rfs-row-two-columns {
-      grid-template-columns: minmax(0, 1fr);
+    .rfs-section[data-rfs-columns] > .rfs-row {
+      --rfs-visible-columns: 1;
     }
   }

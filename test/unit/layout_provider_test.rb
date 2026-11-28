@@ -96,7 +96,10 @@ class LayoutProviderTest < Minitest::Test
 
   def test_explicit_rows_and_legacy_sections_can_coexist
     sections = [
+      { 'title' => 'Single', 'columns' => 1, 'rows' => [[11]] },
       { 'title' => 'Explicit', 'columns' => 2, 'rows' => [[12, 31], [15, nil], [nil, 44]] },
+      { 'title' => 'Three', 'columns' => 3, 'rows' => [[nil, 51, 52]] },
+      { 'title' => 'Four', 'columns' => 4, 'rows' => [[61, nil, nil, 64]] },
       { 'title' => 'Legacy', 'left' => [16], 'right' => [] }
     ]
     config = { 'trackers' => { 1 => sections } }
@@ -106,7 +109,10 @@ class LayoutProviderTest < Minitest::Test
 
   def test_rejects_invalid_explicit_rows
     [
-      { 'columns' => 3, 'rows' => [[1, 2, 3]] },
+      { 'columns' => 5, 'rows' => [[1, 2, 3, 4, 5]] },
+      { 'columns' => '4', 'rows' => [[1, 2, 3, 4]] },
+      { 'columns' => 4, 'rows' => [[1, nil, 3]] },
+      { 'columns' => 3, 'rows' => [[1, nil, 3, 4]] },
       { 'columns' => 2, 'rows' => [[1], [nil, 2]] },
       { 'columns' => 1, 'rows' => [['1']] },
       { 'columns' => 2, 'rows' => [[nil, nil]] },

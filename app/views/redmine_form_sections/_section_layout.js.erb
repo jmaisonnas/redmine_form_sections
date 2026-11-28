@@ -42,9 +42,11 @@ function planSections(sections, fields, otherFieldsTitle) {
 
 function appendFieldRows(section, rows, columns, moveField) {
   const document = section.ownerDocument;
+  section.dataset.rfsColumns = columns;
+  section.style.setProperty('--rfs-columns', columns);
   return rows.map(fields => {
     const element = section.appendChild(document.createElement('div'));
-    element.className = columns === 2 ? 'rfs-row rfs-row-two-columns' : 'rfs-row';
+    element.className = 'rfs-row';
     const nodes = [];
     for (const field of fields) {
       const cell = element.appendChild(document.createElement('div'));

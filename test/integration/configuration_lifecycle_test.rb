@@ -88,6 +88,29 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
     end
   end
 
+  def test_advanced_settings_preserve_one_to_four_columns_in_all_ticket_views
+    fields = (2..4).map do |number|
+      IssueCustomField.create!(name: "Layout columns #{number}", field_format: 'string',
+                               is_for_all: true, visible: true, trackers: [@issue.tracker])
+    end
+    wide = IssueCustomField.create!(name: 'Layout columns wide', field_format: 'text',
+                                  is_for_all: true, visible: true, trackers: [@issue.tracker], full_width_layout: '1')
+    CustomValue.create!(customized: @issue, custom_field: wide, value: 'Full width value')
+    layouts = [
+      { 'title' => 'One', 'columns' => 1, 'rows' => [[@field.id]] },
+      { 'title' => 'Two', 'columns' => 2, 'rows' => [[fields[0].id, nil]] },
+      { 'title' => 'Three', 'columns' => 3, 'rows' => [[nil, nil, fields[1].id]] },
+      { 'title' => 'Four', 'columns' => 4, 'rows' => [[nil, wide.id, nil, fields[2].id]] }
+    ]
+
+    with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => EMPTY_YAML }) do
+      save_advanced(layout_yaml(layouts))
+      assert_equal layouts, YAML.safe_load(saved_yaml).fetch('trackers').fetch(@issue.tracker_id)
+      assert_ticket_layout(layouts)
+      assert_select ".issue.details .attribute.cf_#{wide.id} .value", text: 'Full width value', count: 1
+    end
+  end
+
   def test_invalid_saved_configuration_leaves_all_ticket_views_native
     with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => 'trackers: [' }) do
       assert_ticket_layout(nil)

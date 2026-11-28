@@ -6,6 +6,7 @@ class FixtureNode {
     this.tag = tag;
     this.className = className;
     this.dataset = {};
+    this.style = { setProperty: (name, value) => { this.style[name] = String(value); } };
     this.nodes = [];
     this.parentNode = null;
     this.listeners = {};
@@ -164,6 +165,28 @@ function testIssueShowLayout(arrangeIssueShowFields) {
     checkbox.dispatchEvent({ type: 'change' });
     check(!fixture.document.querySelectorAll('.rfs-hidden-by-filter').length,
           `Redmine ${version}: unchecking restores all fields and sections`);
+
+    const mixedWidths = issueFixture([
+      { title: 'One', columns: 1, rows: [[1]] },
+      { title: 'Two', columns: 2, rows: [[2, null]] },
+      { title: 'Three', columns: 3, rows: [[null, 9, 5]] },
+      { title: 'Four', columns: 4, rows: [[6, 3, null, 8], [4, null, null, null]] }
+    ], { ordinary: [8, 6, 5, 2, 1], rightClass });
+    arrangeIssueShowFields(mixedWidths.document);
+    const mixedSections = mixedWidths.document.querySelectorAll('.rfs-section');
+    const expectedRows = [[1], [2, null], [null, null, 5], [6, null, null, 8]];
+    check(mixedSections.length === 4 && mixedSections.every((section, index) => {
+      const [row] = section.querySelectorAll('.rfs-row');
+      return Number(section.dataset.rfsColumns) === index + 1 &&
+        section.style['--rfs-columns'] === String(index + 1) &&
+        row.children.length === index + 1 && row.children.every((cell, column) => {
+          const id = expectedRows[index][column];
+          return cell.firstElementChild === (id === null ? undefined : mixedWidths.fields[id]);
+        });
+    }), `Redmine ${version}: 1–4 columns retain positions and empty cells`);
+    const wideFields = mixedSections[3].querySelector('.rfs-show-full-width').children;
+    check(wideFields.length === 2 && wideFields[0] === mixedWidths.fields[3] && wideFields[1] === mixedWidths.fields[4],
+          `Redmine ${version}: full-width fields are rendered below a four-column row`);
   }
 
   const mixed = issueFixture([
