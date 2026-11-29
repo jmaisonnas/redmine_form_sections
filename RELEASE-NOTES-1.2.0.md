@@ -1,7 +1,5 @@
 # Redmine Form Sections 1.2.0
 
-**Brouillon pour validation / Draft for review**
-
 ## Français
 
 ### Nouveautés

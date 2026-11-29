@@ -58,7 +58,7 @@ The layout was checked on Redmine 7.0.3 with the default theme and Modern Redmin
 
 ## Compatibility
 
-This guide describes the **1.2.0 release candidate**.
+Plugin version: **1.2.0**
 
 | Redmine version | Validation performed |
 | --- | --- |

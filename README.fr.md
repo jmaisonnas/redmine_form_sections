@@ -58,7 +58,7 @@ Le rendu a été vérifié sur Redmine 7.0.3 avec le thème par défaut et Moder
 
 ## Compatibilité
 
-Ce guide décrit la **version candidate 1.2.0**.
+Version du plugin : **1.2.0**
 
 | Version de Redmine | Validation effectuée |
 | --- | --- |
