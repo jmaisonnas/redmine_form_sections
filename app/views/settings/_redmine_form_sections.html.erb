@@ -1,3 +1,6 @@
+<% saved_yaml = @rfs_yaml_fingerprint.nil? ? @settings['layouts_yaml'] : @rfs_saved_yaml %>
+<%= hidden_field_tag :yaml_fingerprint, @rfs_yaml_fingerprint || Digest::SHA256.hexdigest(saved_yaml.to_s) %>
+
 <p>
   <label for="rfs_layouts_yaml">
     <%= l(:label_rfs_layouts_yaml) %>
@@ -22,6 +25,11 @@
 <p>
   <%= link_to l(:label_rfs_export_yaml), rfs_export_path %>
 </p>
+
+<% provider = RedmineFormSections::LayoutProvider %>
+<% if provider.legacy_trackers(provider.parse_config(saved_yaml)).any? %>
+  <p><%= link_to l(:label_rfs_migrate_layouts), rfs_migration_path %></p>
+<% end %>
 
 <p>
   <%= link_to l(:label_rfs_open_visual_editor), rfs_editor_path %>

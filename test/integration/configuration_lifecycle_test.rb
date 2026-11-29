@@ -47,7 +47,7 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
 
   def test_visual_editor_can_remove_the_last_tracker_layout_and_create_another
     initial = sections('Existing layout')
-    replacement = sections('New layout')
+    replacement = [{ 'title' => 'New layout', 'columns' => 1, 'rows' => [[@field.id]] }]
     other_tracker = @project.trackers.where.not(id: @issue.tracker_id).first!
     other_sections = sections('Other tracker')
     yaml = { 'trackers' => { @issue.tracker_id => initial, other_tracker.id => other_sections } }.to_yaml
@@ -73,6 +73,44 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
     end
   end
 
+  def test_migration_preserves_the_layout_of_all_ticket_views_and_enables_the_editor
+    legacy = [{ 'title' => 'Historical layout', 'left' => [@field.id], 'right' => [] }]
+    original_yaml = layout_yaml(legacy)
+    expected = [{ 'title' => 'Historical layout', 'columns' => 2, 'rows' => [[@field.id, nil]] }]
+
+    with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => original_yaml }) do
+      assert_ticket_layout(expected)
+      post rfs_migrate_path, params: { yaml_fingerprint: Digest::SHA256.hexdigest(original_yaml) }
+      assert_redirected_to SETTINGS_PATH
+      assert_equal expected, YAML.safe_load(saved_yaml).fetch('trackers').fetch(@issue.tracker_id)
+      assert_ticket_layout(expected)
+      assert_visual_sections(expected)
+    end
+  end
+
+  def test_advanced_settings_preserve_one_to_four_columns_in_all_ticket_views
+    fields = (2..4).map do |number|
+      IssueCustomField.create!(name: "Layout columns #{number}", field_format: 'string',
+                               is_for_all: true, visible: true, trackers: [@issue.tracker])
+    end
+    wide = IssueCustomField.create!(name: 'Layout columns wide', field_format: 'text',
+                                  is_for_all: true, visible: true, trackers: [@issue.tracker], full_width_layout: '1')
+    CustomValue.create!(customized: @issue, custom_field: wide, value: 'Full width value')
+    layouts = [
+      { 'title' => 'One', 'columns' => 1, 'rows' => [[@field.id]] },
+      { 'title' => 'Two', 'columns' => 2, 'rows' => [[fields[0].id, nil]] },
+      { 'title' => 'Three', 'columns' => 3, 'rows' => [[nil, nil, fields[1].id]] },
+      { 'title' => 'Four', 'columns' => 4, 'rows' => [[nil, wide.id, nil, fields[2].id]] }
+    ]
+
+    with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => EMPTY_YAML }) do
+      save_advanced(layout_yaml(layouts))
+      assert_equal layouts, YAML.safe_load(saved_yaml).fetch('trackers').fetch(@issue.tracker_id)
+      assert_ticket_layout(layouts)
+      assert_select ".issue.details .attribute.cf_#{wide.id} .value", text: 'Full width value', count: 1
+    end
+  end
+
   def test_invalid_saved_configuration_leaves_all_ticket_views_native
     with_settings(plugin_redmine_form_sections: { 'layouts_yaml' => 'trackers: [' }) do
       assert_ticket_layout(nil)
@@ -86,7 +124,7 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
   end
 
   def sections(title)
-    [{ 'title' => title, 'left' => [@field.id] }]
+    [{ 'title' => title, 'columns' => 1, 'rows' => [[@field.id]] }]
   end
 
   def layout_yaml(sections)
@@ -94,7 +132,8 @@ class RedmineFormSectionsConfigurationLifecycleTest < Redmine::IntegrationTest
   end
 
   def save_advanced(yaml)
-    post SETTINGS_PATH, params: { settings: { layouts_yaml: yaml } }
+    post SETTINGS_PATH, params: { yaml_fingerprint: Digest::SHA256.hexdigest(saved_yaml),
+                                  settings: { layouts_yaml: yaml } }
     assert_redirected_to SETTINGS_PATH
   end
 

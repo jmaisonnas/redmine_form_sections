@@ -6,12 +6,14 @@
 </template>
 
 <style>
+  <%= render partial: 'redmine_form_sections/row_layout', formats: [:css] %>
+
   .rfs-show-sections > .rfs-show-filter {
     display: block;
   }
 
   .rfs-show-sections > .rfs-section.rfs-hidden-by-filter,
-  .rfs-show-sections > .rfs-section .attribute.rfs-hidden-by-filter {
+  .rfs-show-sections > .rfs-section .rfs-hidden-by-filter {
     display: none;
   }
 
@@ -26,10 +28,6 @@
     font-weight: bold;
     padding-inline: 8px;
     text-transform: uppercase;
-  }
-
-  .attributes .rfs-show-sections > .rfs-section > .splitcontent > :is(.splitcontentleft, .splitcontentright, .splitcontenttop) {
-    border-width: 0;
   }
 
   .issue .attributes .rfs-show-sections .rfs-show-full-width > .attribute {

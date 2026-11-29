@@ -1,0 +1,81 @@
+<% columns = section.fetch('columns') %>
+<fieldset class="box rfs-editor-preview" data-rfs-section data-rfs-column-count="<%= columns %>">
+  <legend class="rfs-editor-visually-hidden"><%= section['title'].presence || l(:label_rfs_editor_section_title) %></legend>
+  <div class="rfs-editor-section-heading">
+    <div class="rfs-editor-section-title">
+      <button type="button" draggable="true" class="rfs-editor-icon-button rfs-editor-section-handle"
+              aria-label="<%= l(:label_rfs_editor_move_section) %>">
+        <%= render partial: 'action_icon', locals: { name: 'reorder', legacy_class: 'icon-sort-handle' } %>
+      </button>
+      <input type="text" value="<%= section['title'] %>" class="rfs-editor-title-input" size="30" required
+             placeholder="<%= l(:label_rfs_editor_section_title) %>"
+             aria-label="<%= l(:label_rfs_editor_section_title) %>">
+    </div>
+    <div class="rfs-editor-section-tools">
+      <div class="rfs-editor-section-columns">
+        <label>
+          <span class="rfs-editor-visually-hidden"><%= l(:label_rfs_editor_columns) %></span>
+          <select data-rfs-columns>
+            <%= options_for_select(RedmineFormSections::LayoutProvider::COLUMN_COUNTS.map { |count| [l(:label_rfs_editor_column_count, count: count), count] }, columns) %>
+          </select>
+        </label>
+        <details class="rfs-editor-columns-help" data-rfs-columns-help hidden>
+          <summary aria-label="<%= l(:label_rfs_editor_columns_help) %>">
+            <%= render partial: 'action_icon', locals: { name: 'help', legacy_class: 'icon-help' } %>
+          </summary>
+          <span class="rfs-editor-columns-help-text"><%= l(:text_rfs_editor_columns_occupied) %></span>
+        </details>
+      </div>
+      <button type="button" class="rfs-editor-icon-button rfs-editor-delete-section" data-rfs-action="delete-section"
+              aria-label="<%= l(:label_rfs_editor_delete_section) %>">
+        <%= render partial: 'action_icon', locals: { name: 'del', legacy_class: 'icon-del' } %>
+      </button>
+    </div>
+  </div>
+
+  <div class="rfs-editor-section-errors">
+    <p data-rfs-error="title" tabindex="-1" hidden></p>
+    <p data-rfs-error="fields" tabindex="-1" hidden></p>
+  </div>
+
+  <div data-rfs-rows>
+    <% section['rows'].each do |row| %>
+      <%= render partial: 'row', locals: { row: row } %>
+    <% end %>
+  </div>
+
+  <% empty = section['rows'].all? { |row| @full_width_field_ids.include?(row.first) } %>
+  <div class="rfs-editor-section-footer">
+    <div class="rfs-editor-append-row<%= ' rfs-editor-append-empty' if empty %>"<%= ' hidden' unless empty %>>
+      <div class="rfs-editor-row-cells">
+        <% RedmineFormSections::LayoutProvider::COLUMN_COUNTS.each do |number| %>
+          <div data-rfs-append="<%= number - 1 %>"<%= ' hidden' if number > columns %>>
+            <% if number == 1 %>
+              <span data-rfs-append-label="single">
+                <span class="rfs-editor-append-empty-label"><%= l(:label_rfs_editor_empty_row_drop) %></span>
+                <span class="rfs-editor-append-new-label"><%= l(:label_rfs_editor_drop_new_row) %></span>
+              </span>
+            <% end %>
+            <% if number <= 2 %>
+              <% side = l(number == 1 ? :label_rfs_editor_left : :label_rfs_editor_right) %>
+              <span data-rfs-append-label="pair">
+                <span class="rfs-editor-append-empty-label"><%= side %></span>
+                <span class="rfs-editor-append-new-label"><%= l(:label_rfs_editor_new_row_position, side: side) %></span>
+              </span>
+            <% end %>
+            <span data-rfs-append-label="numbered"><%= l(:label_rfs_editor_column_short, number: number) %></span>
+          </div>
+        <% end %>
+      </div>
+    </div>
+    <% wide_label = l(:label_rfs_editor_full_width) %>
+    <div class="rfs-editor-wide" data-rfs-wide role="group" aria-label="<%= wide_label %>">
+      <span aria-hidden="true"><%= wide_label %></span>
+      <% section['rows'].flatten.compact.each do |id| %>
+        <% if @full_width_field_ids.include?(id) %>
+          <%= render partial: 'field', locals: { id: id, full_width: true, wide_order: true } %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+</fieldset>

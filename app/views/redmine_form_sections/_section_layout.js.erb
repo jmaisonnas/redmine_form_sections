@@ -8,32 +8,21 @@ function planSections(sections, fields, otherFieldsTitle) {
   }
 
   const assigned = new Set();
-  function takeFields(ids) {
-    const result = [];
-    for (const id of ids) {
+  const result = [];
+  for (const { title, columns, rows } of sections) {
+    const fullWidth = [];
+    const visibleRows = rows.map(row => row.map(id => {
       const field = fieldsById.get(String(id));
-      if (!field || assigned.has(field)) continue;
+      if (!field || assigned.has(field)) return null;
 
       assigned.add(field);
-      result.push(field);
-    }
-    return result;
-  }
+      if (!field.fullWidth) return field;
 
-  const result = [];
-  for (const section of sections) {
-    const twoColumns = Object.prototype.hasOwnProperty.call(section, 'right');
-    const left = takeFields(section.left);
-    const right = twoColumns ? takeFields(section.right) : [];
-    if (!left.length && !right.length) continue;
+      fullWidth.push(field);
+      return null;
+    })).filter(row => row.some(Boolean));
 
-    result.push({
-      title: section.title,
-      twoColumns,
-      left: left.filter(field => !field.fullWidth),
-      right: right.filter(field => !field.fullWidth),
-      fullWidth: [...left, ...right].filter(field => field.fullWidth)
-    });
+    if (visibleRows.length || fullWidth.length) result.push({ title, columns, rows: visibleRows, fullWidth });
   }
 
   const remaining = fields.filter(field => !assigned.has(field));
@@ -42,12 +31,31 @@ function planSections(sections, fields, otherFieldsTitle) {
     const leftCount = Math.ceil(ordinary.length / 2);
     result.push({
       title: otherFieldsTitle,
-      twoColumns: true,
-      left: ordinary.slice(0, leftCount),
-      right: ordinary.slice(leftCount),
+      columns: 2,
+      rows: ordinary.slice(0, leftCount).map((field, index) => [field, ordinary[leftCount + index] || null]),
       fullWidth: remaining.filter(field => field.fullWidth)
     });
   }
 
   return result;
+}
+
+function appendFieldRows(section, rows, columns, moveField) {
+  const document = section.ownerDocument;
+  section.dataset.rfsColumns = columns;
+  section.style.setProperty('--rfs-columns', columns);
+  return rows.map(fields => {
+    const element = section.appendChild(document.createElement('div'));
+    element.className = 'rfs-row';
+    const nodes = [];
+    for (const field of fields) {
+      const cell = element.appendChild(document.createElement('div'));
+      cell.className = 'rfs-cell';
+      if (field) {
+        moveField(field.node, cell);
+        nodes.push(field.node);
+      }
+    }
+    return { element, nodes };
+  });
 }

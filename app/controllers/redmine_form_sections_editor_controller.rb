@@ -19,18 +19,18 @@ class RedmineFormSectionsEditorController < ApplicationController
 
     return unless @tracker
 
+    sections = config&.dig('trackers', @tracker.id) || []
+    @migration_required = RedmineFormSections::LayoutProvider.legacy_sections(sections).any?
+    return if @migration_required
+
     # Champs personnalisés associés au tracker sélectionné.
     @available_fields = @tracker.custom_fields.order(:position, :id)
 
     # Identifier la version de la configuration actuellement affichée.
     @yaml_fingerprint = Digest::SHA256.hexdigest(yaml_text.to_s)
 
-    @sections = config&.dig('trackers', @tracker.id) || []
-
     # Identifiants des champs déclarés dans les sections.
-    configured_ids = @sections.flat_map do |section|
-      section['left'] + (section['right'] || [])
-    end.uniq
+    configured_ids = sections.flat_map { |section| section.fetch('rows').flatten.compact }.uniq
 
     # Champs associés au tracker mais absents des sections.
     @unclassified_fields = @available_fields.reject do |field|
@@ -51,9 +51,11 @@ class RedmineFormSectionsEditorController < ApplicationController
     @available_field_ids = available_fields_by_id.keys
 
     # Identifier les champs configurés en pleine largeur.
-    @full_width_field_ids = configured_fields.values
+    @full_width_field_ids = @fields_by_id.values
       .select(&:full_width_layout?)
       .map(&:id)
+    @sections = RedmineFormSections::LayoutEditor.dedicate_full_width_rows(sections, @full_width_field_ids)
+    @dedicated_full_width_rows = @sections != sections
   end
 
   def update

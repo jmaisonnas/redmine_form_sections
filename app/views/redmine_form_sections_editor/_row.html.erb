@@ -1,0 +1,27 @@
+<% wide_row = @full_width_field_ids.include?(row.first) %>
+<div class="rfs-editor-row"<%= ' data-rfs-wide-row hidden' if wide_row %>>
+  <div class="rfs-editor-row-cells">
+    <% row.each_with_index do |id, index| %>
+      <% wide = wide_row && index.zero? %>
+      <div class="rfs-editor-cell"
+           data-rfs-cell
+           data-rfs-column="<%= %w[left right][index] || index + 1 %>"
+           <% if wide %>data-rfs-wide-id="<%= id %>"<% end %>>
+        <% if id && !wide %>
+          <%= render partial: 'field', locals: { id: id, full_width: false } %>
+        <% end %>
+        <span class="rfs-editor-cell-free"<%= ' hidden' if id %>><%= l(:label_rfs_editor_free_cell) %></span>
+      </div>
+    <% end %>
+  </div>
+  <div class="rfs-editor-row-actions">
+    <% [['row-up', :label_rfs_editor_row_up, 'angle-up', 'icon-sorted-desc'],
+        ['row-down', :label_rfs_editor_row_down, 'angle-down', 'icon-sorted-asc'],
+        ['delete-row', :label_rfs_editor_delete_row, 'del', 'icon-del']].each do |action, label, icon, legacy_class| %>
+      <button type="button" class="rfs-editor-icon-button" data-rfs-action="<%= action %>"
+              aria-label="<%= l(label) %>"<%= ' disabled' unless action == 'delete-row' %>>
+        <%= render partial: 'action_icon', locals: { name: icon, legacy_class: legacy_class } %>
+      </button>
+    <% end %>
+  </div>
+</div>

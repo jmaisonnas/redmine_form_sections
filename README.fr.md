@@ -4,7 +4,7 @@
 
 Redmine Form Sections organise les champs personnalisés (*Custom Fields*) des tickets Redmine, en création, en modification et en consultation.
 
-Il permet de regrouper ces champs dans des sections nommées, organisées sur une ou deux colonnes.
+Il regroupe ces champs dans des sections nommées, structurées en lignes explicites sur une à quatre colonnes par section.
 
 **Le plugin agit exclusivement sur les champs personnalisés.** Les attributs natifs de Redmine, la description et les pièces jointes conservent leur disposition habituelle.
 
@@ -12,7 +12,7 @@ Il permet de regrouper ces champs dans des sections nommées, organisées sur un
 
 - Configuration d'une disposition par tracker pour les trois vues du ticket, à l'aide d'un éditeur graphique intégré.
 - Création, renommage et suppression des sections, avec réorganisation par glisser-déposer.
-- Répartition et réorganisation visuelle des champs personnalisés sur une ou deux colonnes.
+- Répartition des champs personnalisés en lignes comptant une à quatre cellules, par glisser-déposer ou avec le dialogue de positionnement.
 - Recherche parmi les champs non classés.
 - Activation du plugin individuellement par projet.
 - Filtre des champs non renseignés en consultation, coché par défaut.
@@ -30,11 +30,11 @@ Par défaut, Redmine répartit les champs personnalisés sur deux colonnes, selo
 
 ![Formulaire Redmine natif](docs/images/form-native.png)
 
-### Formulaire organisé avec Redmine Form Sections
+### Ticket organisé avec Redmine Form Sections
 
-Le plugin permet de regrouper les champs personnalisés dans des sections fonctionnelles, avec une disposition sur une ou deux colonnes.
+Chaque section peut utiliser un nombre de colonnes différent. Ce ticket montre une section à quatre colonnes, avec une cellule libre et un champ pleine largeur sous la grille.
 
-![Formulaire avec sections](docs/images/form-sections-default.png)
+![Ticket avec une section à quatre colonnes sous le thème Standard](docs/images/issue-show-4-columns-fr.png)
 
 ### Compatibilité avec les thèmes Redmine
 
@@ -58,12 +58,12 @@ Le rendu a été vérifié sur Redmine 7.0.3 avec le thème par défaut et Moder
 
 ## Compatibilité
 
-Version du plugin : **1.1.0**
+Version du plugin : **1.2.0**
 
 | Version de Redmine | Validation effectuée |
 | --- | --- |
-| **4.1.2** | Recette manuelle de la consultation, y compris des champs pleine largeur. |
-| **7.0.3** | Version utilisée pour le développement, les tests automatisés et la recette manuelle, dont la consultation et la réinitialisation de la configuration. |
+| **4.1.2** | Recettes ciblées de la conversion YAML, de l’éditeur graphique et des vues de création, modification et consultation. |
+| **7.0.3** | Tests automatisés et recettes navigateur, dont l’éditeur, l’activation par projet et les formulaires avec changement de statut. |
 
 La compatibilité de l'ensemble des fonctionnalités décrites avec Redmine 4.2.x et les autres versions reste à vérifier.
 
@@ -85,7 +85,7 @@ Seul le répertoire du plugin `redmine_form_sections` est nécessaire. Aucun plu
 3. Cocher **Form Sections**.
 4. Enregistrer.
 
-À la première installation, la configuration est vide (`trackers: {}`). L'activation du module seule laisse les tickets dans leur présentation native.
+À la première installation, la configuration est vide (`trackers: {}`). L’activation du module seule laisse les tickets dans leur présentation native. Chaque tracker possède une disposition commune aux projets où le module est actif. La désactivation dans un projet rétablit sa présentation native et conserve la configuration et les valeurs enregistrées.
 
 ## Présentation des tickets
 
@@ -95,7 +95,7 @@ Les titres des sections s'affichent en majuscules. Le texte enregistré dans la 
 
 ### Création et modification
 
-- La disposition fixe l'ordre des sections, le nombre de colonnes et l'ordre des champs dans chaque colonne.
+- Les champs ordinaires s’affichent ligne par ligne, de gauche à droite. Une cellule libre ou un champ que Redmine omet garde sa place dans une ligne qui contient encore d’autres champs. Sur écran étroit, les cellules s’empilent dans le même ordre.
 - Les champs présents et non affectés à une section rejoignent une dernière section « Autres champs ». Une section sans champ présent n'est pas affichée.
 - Le plugin déplace les contrôles générés par Redmine, y compris les éditeurs de texte avec formatage. Redmine continue de gérer les champs disponibles pour le projet et le tracker, les permissions, la validation et l'enregistrement des valeurs.
 
@@ -114,15 +114,11 @@ Les titres des sections s'affichent en majuscules. Le texte enregistré dans la 
 
 Accéder à **Administration > Form Sections** pour configurer les sections d'un tracker sans modifier manuellement le YAML.
 
-L'éditeur permet de :
-
-- Sélectionner un tracker et gérer ses sections.
-- Créer, renommer, supprimer et réorganiser des sections.
-- Déplacer les champs personnalisés entre sections et colonnes, ou modifier leur ordre par glisser-déposer.
-- Créer des sections avec une disposition sur une ou deux colonnes.
-- Repérer les champs en pleine largeur et afficher ou rechercher les champs non classés.
-- Enregistrer la configuration après validation, notamment des titres et des sections vides.
-- Détecter une modification de la configuration enregistrée depuis l'ouverture de l'éditeur, afin d'éviter l'écrasement involontaire des changements d'un autre administrateur.
+1. Sélectionner un tracker dans la barre supérieure. Utiliser **+** à l’emplacement voulu pour insérer une section. Elle comporte deux colonnes par défaut et son titre est prêt à être saisi. Déplacer une section par sa poignée pour la réordonner.
+2. Choisir **1 à 4 colonnes** pour la section. Une augmentation ajoute des cellules libres à droite. Pour réduire leur nombre, libérer d’abord les cellules des colonnes à retirer, y compris celles qui contiennent une référence inconnue. L’icône d’aide explique le blocage.
+3. Faire glisser un champ depuis **Champs non classés** ou depuis une autre cellule vers une cellule libre. Déposer un champ en fin de section pour créer une ligne dans la colonne choisie. Le bouton de positionnement sur chaque carte ouvre un dialogue avec les destinations disponibles.
+4. Utiliser les commandes de ligne pour la monter, la descendre ou la supprimer. Les champs connus d’une ligne ou d’une section supprimée reviennent dans **Champs non classés**, où la recherche accepte le nom ou l’identifiant. Sur écran large, le panneau reste accessible pendant le défilement. Les champs pleine largeur se réordonnent dans leur bloc sous la grille.
+5. Choisir **Enregistrer** pour appliquer la disposition du tracker ou **Annuler** pour rétablir la disposition enregistrée. En cas d’erreur de validation, l’éditeur conserve le brouillon et indique les sections à corriger. L’éditeur avertit avant un changement de tracker si le brouillon a été modifié. Il détecte aussi les modifications apportées à la configuration enregistrée depuis son ouverture.
 
 Les titres des sections et les noms des champs affichés sur la capture proviennent de l'instance Redmine : ils ne dépendent pas de la langue de l'interface.
 
@@ -158,13 +154,13 @@ Avant de mettre à jour le plugin, il est recommandé de :
 3. Sauvegarder le répertoire du plugin actuellement installé.
 4. Prévoir un redémarrage de Redmine.
 
-### Procédure (y compris depuis les versions 0.1.1 et 1.0.0)
+### Procédure de mise à jour depuis la 1.1.0
 
 1. Arrêter les instances Redmine concernées selon la procédure d'exploitation habituelle.
 2. Remplacer le répertoire `plugins/redmine_form_sections` par celui de la nouvelle version, en conservant exactement le même nom de répertoire.
 3. Redémarrer Redmine.
-4. Dans **Administration > Plugins**, vérifier que la version 1.1.0 est détectée et qu'un seul plugin Redmine Form Sections est installé.
-5. Vérifier la conservation de la configuration YAML, l'ouverture de l'éditeur graphique et la présentation des tickets.
+4. Dans **Administration > Plugins**, vérifier que la version attendue est détectée et qu'un seul plugin Redmine Form Sections est installé.
+5. Vérifier la conservation de la configuration YAML et la présentation des tickets. Si une disposition est encore au format historique, l'éditeur indique comment lancer sa conversion.
 
 ### Conservation de la configuration
 
@@ -178,19 +174,18 @@ Lorsque le répertoire `plugins` est partagé entre plusieurs serveurs applicati
 
 En revanche, toutes les instances applicatives doivent être redémarrées afin de charger la nouvelle version.
 
-### Migration de base de données
+### Schéma de la base et conversion du YAML
 
-Le passage à la version 1.1.0 depuis les versions 0.1.1 ou 1.0.0 ne nécessite aucune migration de base de données. Le format de configuration YAML existant est conservé.
+La mise à jour du plugin ne nécessite aucune migration du schéma de la base de données. Les dispositions historiques `left` / `right` restent utilisables pour la présentation des tickets. L'éditeur graphique demande une conversion explicite vers `rows` avant de modifier un tracker historique. Conservez un export du YAML d'origine avant la première conversion ou le premier enregistrement au format `rows`.
 
-### Retour arrière
+### Retour arrière vers la 1.1.0
 
-En cas de problème :
+Le remplacement des fichiers du plugin laisse le YAML enregistré en base. La 1.1.0 prend uniquement en charge `left` / `right` et rejette toute la configuration dès qu’elle contient une section `rows`.
 
-1. Restaurer le répertoire de la version précédente.
-2. Redémarrer les instances Redmine concernées.
-3. Vérifier la présentation des tickets.
-
-La configuration YAML enregistrée dans Redmine est conservée.
+1. Exporter la configuration actuelle et conserver cet export séparément pour pouvoir la rétablir ultérieurement.
+2. Si la configuration contient des sections `rows`, ouvrir la configuration YAML avancée pendant que la 1.2.0 est encore active. Y coller et enregistrer l'export compatible réalisé avant le passage à `rows`. Cette opération rétablit les dispositions à la date de cet export.
+3. Restaurer le répertoire de la 1.1.0 et redémarrer les instances Redmine concernées.
+4. Vérifier les dispositions en création, en modification et en consultation des tickets.
 
 ## Administration avancée
 
@@ -322,35 +317,19 @@ Seule la configuration enregistrée dans les paramètres du plugin est utilisée
 trackers:
   1:
     - title: "Application"
-      left: [1, 2]
-      right: [5]
+      columns: 4
+      rows:
+        - [1, 5, null, 7]
+        - [2, null, 6, null]
 
     - title: "Client"
-      left: [3, 4]
-      right: [6, 7]
+      columns: 1
+      rows:
+        - [3]
+        - [4]
 ```
 
-Dans cet exemple :
-
-- `trackers` contient les configurations des différents trackers.
-- `1` est l'identifiant du tracker Redmine.
-- `title` définit le titre de la section.
-- `left` contient les identifiants des champs personnalisés à afficher dans la colonne de gauche.
-- `right` contient les identifiants des champs personnalisés à afficher dans la colonne de droite.
-
-**Les nombres indiqués dans `left` et `right` correspondent aux identifiants des champs personnalisés Redmine (Custom Field IDs), et non à leur position dans le formulaire.**
-
-Plusieurs champs peuvent être placés dans une même colonne en séparant leurs identifiants par des virgules.
-
-Par exemple :
-
-```yaml
-left: [12, 15, 23]
-```
-
-Cette configuration place successivement les champs personnalisés 12, 15 et 23 dans la colonne de gauche.
-
-**L'ordre des identifiants détermine l'ordre d'affichage des champs dans la colonne.**
+`trackers` associe chaque disposition à un identifiant de tracker Redmine. Pour chaque section, `columns` est un entier de `1` à `4`. Les lignes suivent l’ordre de `rows`. Chaque ligne contient autant de cellules que la section a de colonnes, de gauche à droite. Une cellule contient un identifiant de champ personnalisé Redmine ou `null` pour un emplacement libre.
 
 ### Identifier un champ personnalisé
 
@@ -366,38 +345,13 @@ Exemple :
 
 Dans cet exemple, l'identifiant du champ personnalisé est `123`.
 
-### Organisation des colonnes
+### Dispositions historiques
 
-Si `right` est déclaré, la section utilise deux colonnes, même si l'une des listes est vide.
+Un même document peut contenir des sections historiques `left` / `right` et des sections `rows`. Les deux formats fonctionnent dans les vues des tickets. L’installation, la mise à jour et le redémarrage laissent le YAML enregistré intact. L’éditeur exige une conversion préalable pour tout tracker qui contient au moins une section historique.
 
-Exemple :
+Pour convertir, ouvrir **Administration > Plugins > Redmine Form Sections > Configurer** et choisir **Convertir les dispositions historiques**. Le lien affiché dans l’éditeur d’un tracker concerné mène aussi à la confirmation. Vérifier la liste des trackers concernés et exporter le YAML original avant de confirmer. L’action convertit toutes les sections historiques, y compris celles des trackers introuvables, et conserve les sections déjà au format `rows`. La présentation du YAML peut changer et les commentaires peuvent disparaître. Conserver l’export pour un [retour arrière vers la 1.1.0](#retour-arrière-vers-la-110).
 
-```yaml
-- title: "Application"
-  left: [1, 2]
-  right: []
-```
-
-La section utilise deux colonnes, mais seule celle de gauche contient des champs.
-
-Si seul `left` est déclaré, la section utilise une colonne sur toute la largeur disponible.
-
-Exemple :
-
-```yaml
-- title: "Application"
-  left: [1, 2]
-```
-
-La colonne `left` est obligatoire.
-
-Une section doit déclarer au moins un champ personnalisé.
-
-Un même champ personnalisé ne peut pas être déclaré plusieurs fois pour un même tracker.
-
-Chaque section doit posséder un titre (`title`) non vide.
-
-Seules les propriétés `title`, `left` et `right` sont autorisées dans une section. Toute propriété inconnue provoque une erreur de validation.
+Chaque section doit avoir un titre non vide et déclarer au moins un champ personnalisé. Chaque identifiant de champ ne peut apparaître qu’une fois par tracker.
 
 ### Champs personnalisés en pleine largeur
 
@@ -405,7 +359,7 @@ Le plugin respecte l'option native de Redmine permettant d'afficher un champ per
 
 Lorsqu'un champ est configuré en pleine largeur dans Redmine :
 
-- Il peut être déclaré indifféremment dans `left` ou `right` dans le YAML.
+- L’éditeur l’enregistre dans une ligne dédiée de `rows`, avec son identifiant en première cellule. Aucune propriété YAML supplémentaire n’est nécessaire. La migration applique la même convention aux champs pleine largeur des sections historiques.
 - Il est affiché sous les colonnes de la section correspondante, sur toute la largeur disponible.
 - S'il n'est déclaré dans aucune section, il est placé à la fin de la section automatique « Autres champs ».
 - Si une section contient uniquement des champs en pleine largeur, aucune structure de colonnes inutile n'est créée.

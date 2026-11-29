@@ -2,6 +2,7 @@ require 'yaml'
 
 module RedmineFormSections
   class LayoutProvider
+    COLUMN_COUNTS = (1..4).freeze
 
     class InvalidConfiguration < StandardError
       attr_reader :translation_key, :interpolation
@@ -16,7 +17,35 @@ module RedmineFormSections
 
     def self.for_issue(issue)
       yaml_text = Setting.plugin_redmine_form_sections['layouts_yaml']
-      parse_config(yaml_text)&.dig('trackers', issue.tracker_id.to_i)
+      sections = parse_config(yaml_text)&.dig('trackers', issue.tracker_id.to_i)
+      return unless sections
+
+      # Former les paires historiques indépendamment des champs visibles dans la vue.
+      full_width_ids = legacy_full_width_ids(legacy_sections(sections))
+
+      normalize_sections(sections, full_width_ids)
+    end
+
+    def self.legacy_sections(sections)
+      sections.select { |section| section.key?('left') }
+    end
+
+    def self.legacy_trackers(config)
+      trackers = config&.fetch('trackers') || {}
+      trackers.transform_values { |sections| legacy_sections(sections) }.reject { |_, sections| sections.empty? }
+    end
+
+    def self.legacy_full_width_ids(sections)
+      ids = sections.flat_map { |section| section['left'] + (section['right'] || []) }.uniq
+      return [] if ids.empty?
+
+      IssueCustomField.where(id: ids).select(&:full_width_layout?).map(&:id)
+    end
+
+    def self.normalize_sections(sections, full_width_ids)
+      sections.map do |section|
+        section.key?('rows') ? section : legacy_section_to_rows(section, full_width_ids)
+      end
     end
 
     def self.parse_config(yaml_text)
@@ -63,7 +92,7 @@ module RedmineFormSections
           )
         end
 
-        sections.each_with_index do |section, index|
+        field_ids = sections.each_with_index.flat_map do |section, index|
 
           unless section.is_a?(Hash) &&
                  section['title'].is_a?(String) &&
@@ -76,8 +105,8 @@ module RedmineFormSections
             )
           end
 
-          # Refuser les propriétés inconnues dans une section.
-          allowed_keys = %w[title left right]
+          row_layout = section.key?('columns') || section.key?('rows')
+          allowed_keys = row_layout ? %w[title columns rows] : %w[title left right]
           unknown_keys = section.keys - allowed_keys
 
           unless unknown_keys.empty?
@@ -89,46 +118,17 @@ module RedmineFormSections
             )
           end
 
-          # La colonne gauche est toujours obligatoire.
-          unless section.key?('left')
-            raise InvalidConfiguration.new(
-              :error_rfs_yaml_left_required,
-              tracker_id: tracker_id,
-              title: section['title']
-            )
-          end
-
-          # La présence de right détermine le nombre de colonnes.
-          columns = section.key?('right') ? %w[left right] : %w[left]
-
-          columns.each do |column|
-            fields = section[column]
-
-            unless fields.is_a?(Array) &&
-                   fields.all? { |id| id.is_a?(Integer) && id.positive? }
-
-              raise InvalidConfiguration.new(
-                :error_rfs_yaml_invalid_column,
-                tracker_id: tracker_id,
-                title: section['title'],
-                column: column
-              )
-            end
-          end
+          fields = row_layout ? validate_rows!(section, tracker_id) : validate_columns!(section, tracker_id)
 
           # Ne pas accepter une section sans aucun champ configuré.
-          if columns.all? { |column| section[column].empty? }
+          if fields.empty?
             raise InvalidConfiguration.new(
               :error_rfs_yaml_empty_section,
               tracker_id: tracker_id,
               title: section['title']
             )
           end
-        end
-
-        # Rassembler les champs de toutes les sections du tracker.
-        field_ids = sections.flat_map do |section|
-          section['left'] + (section['right'] || [])
+          fields
         end
 
         # Rechercher un identifiant présent plusieurs fois.
@@ -149,5 +149,50 @@ module RedmineFormSections
 
       config
     end
+
+    def self.validate_columns!(section, tracker_id)
+      unless section.key?('left')
+        raise InvalidConfiguration.new(:error_rfs_yaml_left_required, tracker_id: tracker_id, title: section['title'])
+      end
+
+      columns = section.key?('right') ? %w[left right] : %w[left]
+      columns.flat_map do |column|
+        fields = section[column]
+        unless fields.is_a?(Array) && fields.all? { |id| id.is_a?(Integer) && id.positive? }
+          raise InvalidConfiguration.new(
+            :error_rfs_yaml_invalid_column, tracker_id: tracker_id, title: section['title'], column: column
+          )
+        end
+        fields
+      end
+    end
+
+    def self.validate_rows!(section, tracker_id)
+      columns = section['columns']
+      rows = section['rows']
+      unless columns.is_a?(Integer) && COLUMN_COUNTS.cover?(columns) && rows.is_a?(Array) &&
+             rows.all? { |row| row.is_a?(Array) && row.size == columns &&
+                        row.all? { |id| id.nil? || (id.is_a?(Integer) && id.positive?) } }
+        raise InvalidConfiguration.new(:error_rfs_yaml_invalid_rows, tracker_id: tracker_id, title: section['title'])
+      end
+
+      rows.flatten.compact
+    end
+
+    def self.legacy_section_to_rows(section, full_width_ids)
+      left_wide, left = section['left'].partition { |id| full_width_ids.include?(id) }
+      right_wide, right = (section['right'] || []).partition { |id| full_width_ids.include?(id) }
+      columns = section.key?('right') ? 2 : 1
+      rows = if columns == 2
+               Array.new([left.size, right.size].max) { |index| [left[index], right[index]] }
+             else
+               left.map { |id| [id] }
+             end
+      wide_rows = (left_wide + right_wide).map { |id| columns == 2 ? [id, nil] : [id] }
+
+      { 'title' => section['title'], 'columns' => columns, 'rows' => rows + wide_rows }
+    end
+
+    private_class_method :validate_columns!, :validate_rows!, :legacy_section_to_rows
   end
 end
