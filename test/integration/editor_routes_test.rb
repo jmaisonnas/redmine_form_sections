@@ -68,7 +68,13 @@ class RedmineFormSectionsEditorRoutesTest < Redmine::IntegrationTest
         assert_select '#rfs-editor-section-list button.rfs-editor-section-handle[draggable="true"][aria-label=?]:not([title])',
                       I18n.t(:label_rfs_editor_move_section, locale: locale), count: 1
         assert_select '#rfs-editor-section-list .rfs-editor-section-heading .rfs-editor-section-columns details[data-rfs-columns-help][hidden]', count: 1 do
-          assert_select 'summary[aria-label=?]:not([title]) > span[aria-hidden="true"]', help_label, text: 'ⓘ', count: 1
+          assert_select 'summary[aria-label=?]:not([title]) > .rfs-editor-action-icon[aria-hidden="true"]', help_label, count: 1 do
+            if RedmineFormSectionsEditorController.helpers.respond_to?(:sprite_icon)
+              assert_select 'svg.icon-svg[aria-hidden="true"] use[href$="#icon--help"]', count: 1
+            else
+              assert_select '.rfs-editor-legacy-icon.icon-help', count: 1
+            end
+          end
           assert_select 'summary + span.rfs-editor-columns-help-text',
                         text: I18n.t(:text_rfs_editor_columns_occupied, locale: locale), count: 1
         end
